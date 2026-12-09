@@ -51,6 +51,9 @@ typedef enum {
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif
 	SCR_AB_TILES,			// Après le bip: the card's settings (core/ui/ab_tiles_screen.c)
+	SCR_AB_APPS,			// Après le bip: the apps (core/ui/ab_apps.c)
+	// Après le bip: the other screens of the simulator (dm32/index.html V), one file each: core/ui/ab_<name>_screen.c
+	SCR_AB_LISTES, SCR_AB_NOTES, SCR_AB_PICKER, SCR_AB_BPICK, SCR_AB_SOUSA, SCR_AB_SCANLIST, SCR_AB_NOM, SCR_AB_AQUI, SCR_AB_TEXTE, SCR_AB_RELIRE, SCR_AB_ECRIRE, SCR_AB_MSGS, SCR_AB_DISCRET, SCR_AB_REGLAGES, SCR_AB_SQUELCH, SCR_AB_ENERGIE, SCR_AB_INFO, SCR_AB_AFFICHAGE, SCR_AB_TOUCHES, SCR_AB_LANGUE, SCR_AB_DISCRETC, SCR_AB_EQUIPE, SCR_AB_FICHE, SCR_AB_SCOPE, SCR_AB_COPY, SCR_AB_PARTAGE, SCR_AB_PARTAGE2, SCR_AB_PARTAGE3, SCR_AB_ENVOI, SCR_AB_FM, SCR_AB_NF,
 	SCR_COUNT
 } ui_scr_t;
 
@@ -126,7 +129,8 @@ typedef struct {
 } ui_scr_def_t;
 
 extern const ui_scr_def_t *const ui_scr[SCR_COUNT];
-extern const ui_scr_def_t ab_tiles_screen;
+extern const ui_scr_def_t ab_tiles_screen, ab_apps_screen;
+extern const ui_scr_def_t ab_listes_screen, ab_notes_screen, ab_picker_screen, ab_bpick_screen, ab_sousa_screen, ab_scanlist_screen, ab_nom_screen, ab_aqui_screen, ab_texte_screen, ab_relire_screen, ab_ecrire_screen, ab_msgs_screen, ab_discret_screen, ab_reglages_screen, ab_squelch_screen, ab_energie_screen, ab_info_screen, ab_affichage_screen, ab_touches_screen, ab_langue_screen, ab_discretc_screen, ab_equipe_screen, ab_fiche_screen, ab_scope_screen, ab_copy_screen, ab_partage_screen, ab_partage2_screen, ab_partage3_screen, ab_envoi_screen, ab_fm_screen, ab_nf_screen;
 extern ui_state_t ui_st;
 extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
 

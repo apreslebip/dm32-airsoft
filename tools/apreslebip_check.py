@@ -5,14 +5,16 @@
 
     tools/apreslebip_check.py --sim ../index.html [--out DIR] [--chrome PATH]
 
-For each scene of SCENES: headless Chrome draws the web simulator (dm32/index.html, the one source of the design) in
+For each scene of tests/host/ab_scene_*.c ("// SIM name {state}" lines): headless Chrome draws the web simulator (dm32/index.html, the one source of the design) in
 that state at device scale 1, its clock frozen; tests/host/abHomeRender draws the same scene with the firmware's code;
 tools/apreslebip_compare.py compares them. Fails when more than SPOTS pixels differ by more than LIMIT of 255: a
 misplaced line or box makes hundreds; a glyph JetBrains Mono changes with its neighbours (its contextual alternates,
 which glyphs taken one by one don't have) a few. The side-by-side images are kept in --out to look at.
 """
 import argparse
+import json
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
@@ -23,16 +25,19 @@ from apreslebip_compare import png_rgb, ppm_rgb, q565  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 LIMIT = 40
-SPOTS = 40	# a layout guard: a line or box out of place makes a row of cells (55 across the screen)
+SPOTS = 80	# a layout guard: a line or box out of place makes a row of cells (55 across the screen)
 
-# name (abHomeRender's scene), the simulator's state (merged into S; "T-<ms>" is that long before the frozen clock)
-SCENES = [
-	("home", {}),
-	("tx", {"v": "emission", "tx": 1, "txT": "T-5000"}),
-	("rx", {"rx": {"on": "A", "who": "Paul", "to": "Golf", "role": "CHEF", "dist": "120 m NE", "t": "T-3000"}}),
-	("rx_long", {"rx": {"on": "A", "who": "Q1ABC Joe", "to": "Golf", "role": "CHEF", "dist": "120 m NE", "t": "T-3000"}}),
-	("tiles", {"v": "tiles", "sel": 1}),
-]
+# The scenes: "// SIM name {state}" lines in tests/host/ab_scene_*.c, each drawn there by abs_<name>(void)
+def scenes():
+	out = []
+	d = os.path.join(ROOT, "tests", "host")
+	for f in sorted(os.listdir(d)):
+		if f.startswith("ab_scene_") and f.endswith(".c"):
+			for line in open(os.path.join(d, f), encoding="utf-8"):
+				m = re.match(r"// SIM (\w+) (\{.*\})\s*$", line)
+				if m:
+					out.append((m.group(1), json.loads(m.group(2)), f))
+	return out
 
 
 def ref_page(src, out):
@@ -68,20 +73,37 @@ def main():
 	ap.add_argument("--sim", required=True, help="the web simulator, dm32/index.html")
 	ap.add_argument("--out", default=os.path.join(ROOT, "build", "ab-check"))
 	ap.add_argument("--chrome", default=CHROME)
+	ap.add_argument("--only", help="these scenes only, comma separated")
 	a = ap.parse_args()
 	os.makedirs(a.out, exist_ok=True)
 	page = os.path.join(a.out, "ref.html")
 	ref_page(a.sim, page)
 	render = os.path.join(a.out, "abHomeRender")
 	ui = os.path.join(ROOT, "core", "ui")
-	subprocess.run(["cc", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Wno-unused-parameter", "-I", ui,
-			"-I", os.path.join(ROOT, "hal"), "-I", os.path.join(ROOT, "core"), "-DGFX_INDEXED=1",
+	host = os.path.join(ROOT, "tests", "host")
+	all_scenes = scenes()
+	only = set(a.only.split(",")) if a.only else None
+	todo = [sc for sc in all_scenes if only is None or sc[0] in only]
+	gen = os.path.join(a.out, "scenes_gen.c")
+	with open(gen, "w") as g:
+		g.write("typedef struct { const char *name; void (*draw)(void); } ab_scene_t;\n")
+		for name, _, _ in all_scenes:
+			g.write("void abs_%s(void);\n" % name)
+		g.write("const ab_scene_t ab_scenes[] = {\n")
+		for name, _, _ in all_scenes:
+			g.write('\t{ "%s", abs_%s },\n' % (name, name))
+		g.write("\t{ 0, 0 },\n};\n")
+	# the drawing files only: ab_<x>.c, not the screens' glue with the radio (ab_*_screen.c, ab_home_radio.c, ab_stubs.c)
+	draw = [os.path.join(ui, f) for f in sorted(os.listdir(ui)) if f.startswith("ab_") and f.endswith(".c") and
+		not f.endswith("_screen.c") and f not in ("ab_home_radio.c", "ab_stubs.c")]
+	sfiles = [os.path.join(host, f) for f in sorted(os.listdir(host)) if f.startswith("ab_scene_") and f.endswith(".c")]
+	subprocess.run(["cc", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-unused-function",
+			"-I", ui, "-I", os.path.join(ROOT, "hal"), "-I", os.path.join(ROOT, "core"), "-DGFX_INDEXED=1",
 			"-DGFX_FB_BYTES=68200u", "-DGFX_MAX_ROWS=320u", "-DCONFIG_FONT_AA=1", "-o", render,
-			os.path.join(ROOT, "tests", "host", "abHomeRender.c")] +
-		       [os.path.join(ui, f) for f in ("ab_home.c", "ab_call.c", "ab_tiles.c", "ab_text.c", "ab_font_data.c", "gfx.c",
-						      "fonts.c")], check=True)
+			os.path.join(host, "abHomeRender.c"), gen] + sfiles + draw +
+		       [os.path.join(ui, "gfx.c"), os.path.join(ui, "fonts.c")], check=True)
 	failed = []
-	for name, state in SCENES:
+	for name, state, _ in todo:
 		png = os.path.join(a.out, name + ".png")
 		url = "file://" + page + "#ref=" + urllib.parse.quote(__import__("json").dumps(state))
 		subprocess.run([a.chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",

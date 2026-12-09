@@ -18,6 +18,7 @@
 #include "ui_nav.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
+#include "ab_ds.h"
 #include "ab_home_radio.h"
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
@@ -1159,6 +1160,10 @@ bool ui_talk_step(int dir)
 // The card settings, the menu and the choice under A are the radio's own screens until ours replace them
 static bool ab_home_key(const input_event_t *ev)
 {
+	if (ev->action == ACT_SELECT && ev->gesture == GESTURE_LONG) {
+		ui_push(SCR_AB_LISTES, 0);
+		return true;
+	}
 	if (ev->gesture != GESTURE_PRESS && !(ev->action == ACT_ENC_STEP || (is_nav(ev) && ev->gesture == GESTURE_REPEAT)))
 		return false;
 	switch (ev->action) {
@@ -1169,12 +1174,10 @@ static bool ab_home_key(const input_event_t *ev)
 			ui_push(SCR_AB_TILES, 0);
 		return true;
 	case ACT_NAV_RIGHT:		// P2
-		ui_push(SCR_HUB, 0);
+		ui_push(SCR_AB_APPS, 0);
 		return true;
-	case ACT_SELECT:		// OK
-#if CONFIG_DUAL_WATCH
-		ui_push(SCR_DUAL, 0);
-#endif
+	case ACT_SELECT:		// OK: what sits under A; held: Listes
+		ui_push(SCR_AB_SOUSA, 0);
 		return true;
 	case ACT_NAV_UP:
 	case ACT_NAV_DOWN:
@@ -2963,6 +2966,11 @@ static void draw_screen(void)
 		d->draw();
 	else
 		list_draw(d);
+	// Après le bip: the screens drawn the simulator's way (Home, "ab-...") show a toast as the simulator does, over
+	// the screen; the radio's own screens keep theirs in their hint row
+	bool ours = stack[sp].scr == SCR_HOME || (d->name != NULL && strncmp(d->name, "ab-", 3) == 0);
+	if (ours && ui_st.toast != NULL && ui_st.toast[0] != '\0')
+		ab_toast_text(ui_st.toast, stack[sp].scr == SCR_HOME || stack[sp].scr == SCR_AB_TILES ? AB_CTX_A : AB_CTX_APPS);
 }
 
 static const char *focus_label(void)
