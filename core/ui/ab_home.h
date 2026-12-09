@@ -74,3 +74,12 @@ void lb_above_below(const ab_font_t *f, int32_t lh, int32_t *above, int32_t *bel
 line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2);
 void ab_letter(int32_t x, int32_t raw, int32_t text, int32_t w, int32_t lh, char c, color_t col, bool filled);
 color_t ab_card_color(ab_card_kind_t k);
+
+// The bar (BB in the simulator): up to three items, a key in bold and what it does. A right-hand key (EXIT "⌂", P2)
+// comes after its words (.rk), the others before; "⌂" is green; card puts that card's letter after the words
+typedef struct {
+	const char *key, *label;
+	char card;
+	bool rk;
+} ab_bar_item_t;
+void ab_bar(const ab_bar_item_t *items, int n);

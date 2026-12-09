@@ -15,24 +15,8 @@
 
 static void bar(const ab_call_t *c)
 {
-	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b14;
-	int32_t y = P(286);
-	ab_fill(0, y, P(220), P(24), AB_BG);
-	ab_fill(0, y, P(220), P(1), AB_LN);
-	int32_t top = y + P(1) + ab_center(P(24) - P(1) - LH14), base = ab_baseline(f, top, LH14);
-	int32_t x = ab_text(fb, P(5), base, c->key1, AB_TX, 0) + P(3);		// .bb b { margin-right: 3px }
-	x = ab_text(f, x, base, c->act1, AB_SUB, 0);
-	if (c->key2[0]) {
-		// a second group: space-between puts it against the right edge, or right after the first when they don't
-		// both fit (no space left to share: they pack from the start and the second runs past the edge)
-		// the second group shrinks to what is left and ends with an ellipsis (.bb>span:last-child)
-		int32_t w = ab_text_width(fb, c->key2, 0) + P(3) + ab_text_width(f, c->act2, 0);
-		int32_t x2 = P(215) - w > x ? P(215) - w : x;
-		ab_clip(x2, P(286), P(215) - x2, P(24));
-		x = ab_text(fb, x2, base, c->key2, AB_TX, 0) + P(3);
-		ab_text_fit(f, x, base, c->act2, AB_SUB, 0, P(215));
-		gfx_clip_off();
-	}
+	ab_bar_item_t it[2] = { { c->key1, c->act1, 0, false }, { c->key2, c->act2, 0, false } };
+	ab_bar(it, c->key2[0] ? 2 : 1);
 }
 
 // A 16 px line: the dim start, then the rest in the text color

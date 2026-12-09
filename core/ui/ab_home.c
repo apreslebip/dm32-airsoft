@@ -201,8 +201,20 @@ static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
 	}
 }
 
-// .bb: 24 px at the bottom, a 1 px rule on top, padding 0 5px, items centered: "P1 what [letter]" ... "what P2"
-static void bar_draw(const ab_home_t *m)
+// An item's width: "key words [letter]" (.bb b { margin-right: 3px }; .bb .lt { margin: 0 5px 0 3px }) or, for a
+// right-hand key, "words key" (.bb .rk b { margin-left: 3px })
+static int32_t bar_item_w(const ab_bar_item_t *it)
+{
+	int32_t w = ab_text_width(&ab_font_b14, it->key, 0) + P(3) + ab_text_width(&ab_font_r14, it->label, 0);
+	if (it->card)
+		w += ab_text_width(&ab_font_r14, " ", 0) + P(3) + P(15) + P(5);
+	return w;
+}
+
+// .bb: 24 px at the bottom, a 1 px rule on top, padding 0 5px, items centered, spread with space-between (a lone
+// right-hand key against the right edge); when they don't fit they pack from the start and the last one shrinks and
+// ends with an ellipsis
+void ab_bar(const ab_bar_item_t *items, int n)
 {
 	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b14;
 	int32_t y = SCR_H - BAR_H;
@@ -210,17 +222,48 @@ static void bar_draw(const ab_home_t *m)
 	ab_fill(0, y, P(220), P(1), AB_LN);
 	int32_t top = y + P(1) + ab_center(BAR_H - P(1) - LH14);
 	int32_t base = ab_baseline(f, top, LH14), base_raw = ab_baseline_raw(f, top, LH14);
-	int32_t x = ab_text(fb, P(5), base, m->bar_left_key, AB_TX, 0) + P(3);	// .bb b { margin-right: 3px }
-	x = ab_text(f, x, base, m->bar_left, AB_SUB, 0);
-	if (m->bar_left_card) {
-		x = ab_text(f, x, base, " ", AB_SUB, 0);
-		ab_card_kind_t k = m->bar_left_card == 'B' ? AB_CARD_B : m->bar_left_card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
-		ab_letter(x + P(3), base_raw, base, P(15), P(13), m->bar_left_card, ab_card_color(k), true);	// .bb .lt { margin: 0 5px 0 3px }
+	int32_t total = 0, x = P(5), gap = 0;
+	for (int i = 0; i < n; i++)
+		total += bar_item_w(&items[i]);
+	if (n == 1 && items[0].rk)
+		x = P(215) - total;
+	else if (n > 1 && total < P(210))
+		gap = (P(210) - total) / (n - 1);
+	for (int i = 0; i < n; i++) {
+		const ab_bar_item_t *it = &items[i];
+		color_t kc = strcmp(it->key, "⌂") == 0 ? AB_GREEN : AB_TX;
+		int32_t end = x + bar_item_w(it);
+		bool cut = i == n - 1 && end > P(215);
+		if (cut)
+			ab_clip(x, y, P(215) - x, BAR_H);
+		if (it->rk) {
+			int32_t k = ab_text(f, x, base, it->label, AB_SUB, 0);
+			ab_text(fb, k + P(3), base, it->key, kc, 0);
+		} else {
+			int32_t k = ab_text(fb, x, base, it->key, kc, 0) + P(3);
+			if (cut)
+				ab_text_fit(f, k, base, it->label, AB_SUB, 0, P(215));
+			else
+				k = ab_text(f, k, base, it->label, AB_SUB, 0);
+			if (it->card) {
+				k = ab_text(f, k, base, " ", AB_SUB, 0);
+				ab_card_kind_t c = it->card == 'B' ? AB_CARD_B : it->card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
+				ab_letter(k + P(3), base_raw, base, P(15), P(13), it->card, ab_card_color(c), true);
+			}
+		}
+		if (cut)
+			gfx_clip_off();
+		x = end + gap;
 	}
-	int32_t w = ab_text_width(f, m->bar_right, 0) + P(3) + ab_text_width(fb, m->bar_right_key, 0);
-	x = ab_text(f, P(215) - w, base, m->bar_right, AB_SUB, 0);
-	// .bb .rk b { margin-left: 3px }; .kg (EXIT) green
-	ab_text(fb, x + P(3), base, m->bar_right_key, strcmp(m->bar_right_key, "⌂") == 0 ? AB_GREEN : AB_TX, 0);
+}
+
+static void bar_draw(const ab_home_t *m)
+{
+	ab_bar_item_t it[2] = {
+		{ m->bar_left_key, m->bar_left, m->bar_left_card, false },
+		{ m->bar_right_key, m->bar_right, 0, true },
+	};
+	ab_bar(it, 2);
 }
 
 void ab_home_draw(const ab_home_t *m)
