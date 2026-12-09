@@ -903,11 +903,27 @@ function startView() {
 	return h("div", { class: "flasher" },
 		...support,
 		panel(t("flash.start.title"),
-			h("div", { class: "choice-grid" }, choice("update", "⟳"), choice("install", "⤓"), choice("backup", "⎘"), choice("restore", "↺"), choice("restart", "⏻"),
+			h("div", { class: "choice-grid" }, choice("update", "⟳"), choice("install", "⤓"), originalChoice(), choice("backup", "⎘"), choice("restore", "↺"), choice("restart", "⏻"),
 				choice("help", "?"))),
 		h("details", { class: "small" }, h("summary", {}, t("flash.start.privacy_title")), h("p", {}, t("flash.start.privacy"))),
 		h("p", { class: "small muted" }, S.sim ? h("a", { href: "#", onclick: (e) => { e.preventDefault(); location.hash = ""; location.reload(); } }, t("flash.sim.leave"))
 			: simLinks()));
+}
+
+// Après le bip: the way back to the manufacturer's firmware, in one card. It is the restore task started on the one
+// radio this site lists, with the original firmware file in place of a backup (backend vendorRestore)
+function originalChoice() {
+	const r = S.data.radios.length === 1 ? S.data.radios[0] : null;
+	if (!r || !backendOf(r).vendorRestore) return null;
+	return h("button", { class: "choice", type: "button", onclick: () => {
+		S.task = "restore";
+		S.step = 0;
+		selectRadio(r);
+		S.restoreHint = "stock";
+		S.toOriginal = true;
+		render();
+	} }, h("strong", {}, "⎌ Back to Original Firmware"),
+	h("span", { class: "small muted" }, `Put the manufacturer's firmware back on the ${r.name}. Its channels and calibration stay.`));
 }
 
 // The practice links: the first radio, and the first one flashed through the C7 stub on stock firmware and on RadioFoundry
@@ -3018,6 +3034,16 @@ function restartView() {
 function bundleView() {
 	const status = h("div");
 	const vendor = S.radio && backend().vendorRestore;
+	// Après le bip: the Back to Original Firmware card asks for the manufacturer's file alone
+	if (S.toOriginal && vendor) {
+		const files = S.board?.codec?.sources?.join(", ");
+		return panel("Back to Original Firmware",
+			h("p", {}, `Select the manufacturer's firmware file for the ${S.radio.name}${files ? ` (${files}, or another version for this radio)` : ""}. `
+				+ "This page writes it back through the radio's update mode. The channels, contacts and calibration stored by the original firmware stay on the radio."),
+			S.sim?.stock ? button(t("flash.sim.use_stock"), () => vendorRestoreFile({ name: "simulated-stock.bin", data: S.sim.stock }, status), { primary: true })
+				: filePicker(t("flash.codec.stock_pick"), ".bin,.zip", (f) => vendorRestoreFile(f, status).catch((e) => status.replaceChildren(failureNotice(e, f)))),
+			status);
+	}
 	return panel(t("flash.restore.title"), h("p", {}, t(vendor ? "flash.restore.lead_or_file" : "flash.restore.lead", { radio: S.radio?.name })),
 		filePicker(t(vendor ? "flash.restore.pick_or_file" : "flash.restore.pick"), vendor ? ".zip,.bin" : ".zip", async (f) => {
 			try {
