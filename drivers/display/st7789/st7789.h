@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Après le bip
 // ST7789-class 240x320 color TFT controller on an 8-bit 8080 bus (docs/spec/hardware-dm32.md 7). Generic: the board
 // supplies the bus and the panel's orientation. The frame buffer is RGB565 or 16 colors (4 bits a pixel, with a
 // palette), and may be smaller than the panel by an integer factor: every pixel is then sent as a scale x scale block.
@@ -40,6 +41,9 @@ void st7789_write_rows(const st7789_t *p, const uint16_t *fb, uint16_t y0, uint1
 void st7789_write_rows_indexed(const st7789_t *p, const uint8_t *fb, const uint16_t *palette, uint16_t y0, uint16_t y1);
 // Rows y0 .. y1-1 of a 16-color frame buffer of w pixels a row (stride (w + 1) / 2) that covers a part of the panel
 // from (x, y) (hal_display_t fb_safe_area: the safe area inside the insets), at scale 1. Clipped to the panel
+// The same with a byte a pixel (256 colors): rows of w bytes
+void st7789_write_window_indexed8(const st7789_t *p, const uint8_t *fb, const uint16_t *palette, uint16_t x, uint16_t y,
+				  uint16_t w, uint16_t y0, uint16_t y1);
 void st7789_write_window_indexed(const st7789_t *p, const uint8_t *fb, const uint16_t *palette, uint16_t x, uint16_t y,
 				 uint16_t w, uint16_t y0, uint16_t y1);
 void st7789_fill(const st7789_t *p, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t color);

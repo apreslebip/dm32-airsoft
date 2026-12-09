@@ -316,7 +316,7 @@ const sim_geom_t sim_geoms[] = {
 	{ "128x64", 128, 64, 1, 0, 0, false, false, false },	// GD-77 class, mono
 	// DM-32UV: 16 colors, the bezel hides 10 px left and right, 5 top and bottom; FONT_BIG; a frame buffer of the
 	// safe area only (boards/dm32/board.mk GFX_FB_SAFE_AREA)
-	{ "240x320i10x5", 240, 320, 4, 10, 5, true, true, true },
+	{ "240x320i10x5", 240, 320, 8, 10, 5, true, true, true },	// Après le bip: 256 colors
 	{ "240x320", 240, 320, 16, 0, 0, true, false, false },	// 240x320 class at full resolution, standard text size
 	{ "320x240", 320, 240, 4, 0, 0, true, true, false },	// GD-88: landscape, 16 colors, the larger text as its build
 	{ "220x176", 220, 176, 4, 0, 0, true, true, false },	// GD-88 with the 220x176 panel: the same build, found at start-up

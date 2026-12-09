@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Après le bip
 // The debug link's commands (docs/spec/debuglink.md). Everything runs in the host link task, between the bytes of the
 // other protocols: each command is short (a reply of at most DL_REPLY_MAX bytes, no waiting on other tasks; radio
 // requests are queued, injected keys are timed by the input task).
@@ -268,6 +269,9 @@ static size_t shot_packed(const hal_display_t *d, uint32_t offset, uint8_t *out,
 	gfx_fb_rect_t r;
 
 	gfx_fb_rect(&r);	// the panel, or its safe area only: sent as it is, the host rebuilds the insets
+	if (d->bpp == 8) {	// 256 colors: the packed reply carries 16 palette entries, so the host takes RGB565 instead
+		return status_only(out, DL_ST_UNAVAILABLE);
+	}
 	s.fb = gfx_framebuffer();
 	s.size = r.stride * r.h;
 	s.safe_area = r.safe_area;
@@ -307,8 +311,8 @@ static size_t cmd_screenshot(const uint8_t *req, uint16_t len, uint8_t *out, siz
 	if (len == 5) {
 		return shot_packed(d, get32(req), out, cap);
 	}
-	// A 16-color frame (bpp 4) goes out as RGB565, read through its palette
-	bool indexed = GFX_INDEXED && d->bpp == 4;
+	// A 16- or 256-color frame (bpp 4, 8) goes out as RGB565, read through its palette
+	bool indexed = GFX_INDEXED && (d->bpp == 4 || d->bpp == 8);
 	uint32_t stride = d->bpp == 1 ? (d->width + 7u) / 8u : d->width * 2u;
 	uint32_t total = stride * d->height;
 	if (!indexed && total > GFX_FB_BYTES) {

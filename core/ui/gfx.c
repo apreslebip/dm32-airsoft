@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Après le bip
 // Frame buffer drawing: primitives, text, icons, and a flush that sends only the rows whose content changed
 #include <string.h>
 #include "gfx.h"
@@ -27,16 +28,55 @@ static volatile uint32_t frames_begun, frames_done;
 static uint8_t row_new[(GFX_MAX_ROWS + 7u) / 8u];	// bit y: row y changed since the reader took it
 #endif
 #if GFX_INDEXED
-// bpp 4: the colors the indexes stand for. An entry is only given a new color once nothing drawn since the last clear
-// uses it, so no pixel on the screen changes color under it
-static color_t pal[16], pal_sent[16];	// pal_sent: as the display last got it
-static uint8_t pal_n, pal_n_sent;	// entries set
-static uint16_t pal_used;		// bit n: entry n drawn since the last gfx_clear
+// bpp 4 or 8: the colors the indexes stand for (16 or 256). An entry is only given a new color once nothing drawn since
+// the last clear uses it, so no pixel on the screen changes color under it
+#define PAL_MAX		256
+static color_t pal[PAL_MAX], pal_sent[PAL_MAX];	// pal_sent: as the display last got it
+static uint16_t pal_n, pal_n_sent, pal_cap;	// entries set; pal_cap: 16 at bpp 4, 256 at bpp 8
+static uint32_t pal_used[PAL_MAX / 32];		// bit n: entry n drawn since the last gfx_clear
 static color_t last_color;		// the last lookup, for runs of one color (text is drawn pixel by pixel)
-static uint8_t last_index = 0xFFu;	// 0xFF: none
+static uint16_t last_index = 0xFFFFu;	// 0xFFFF: none
+// bpp 8: color -> entry, open addressing, so a lookup among 256 entries costs a probe or two (each anti-aliased text
+// pixel is one). Slot value: entry + 1, 0 empty. Rebuilt from scratch at each clear
+#define PAL_HASH	512
+static uint16_t pal_hash[PAL_HASH];
 
-static inline void put4(uint8_t *row, int x, uint8_t i)
+#define USED(i)		((pal_used[(i) >> 5] >> ((i) & 31u)) & 1u)
+#define SET_USED(i)	(pal_used[(i) >> 5] |= 1u << ((i) & 31u))
+
+static inline unsigned hslot(color_t c) { return ((unsigned)c * 40503u >> 7) & (PAL_HASH - 1u); }
+
+static void hash_put(color_t c, uint16_t i)
 {
+	if (pal_cap != PAL_MAX)
+		return;
+	unsigned h = hslot(c);
+	while (pal_hash[h] != 0 && pal[pal_hash[h] - 1u] != c)
+		h = (h + 1u) & (PAL_HASH - 1u);
+	pal_hash[h] = (uint16_t)(i + 1u);
+}
+
+// The entry holding c, or pal_n when none does
+static uint16_t pal_find(color_t c)
+{
+	if (pal_cap == PAL_MAX) {
+		for (unsigned h = hslot(c); pal_hash[h] != 0; h = (h + 1u) & (PAL_HASH - 1u))
+			if (pal[pal_hash[h] - 1u] == c)
+				return (uint16_t)(pal_hash[h] - 1u);
+		return pal_n;
+	}
+	uint16_t i = 0;
+	while (i < pal_n && pal[i] != c)
+		i++;
+	return i;
+}
+
+static inline void put_idx(uint8_t *row, int x, uint16_t i)
+{
+	if (bpp == 8) {
+		row[x] = (uint8_t)i;
+		return;
+	}
 	uint8_t *b = row + (x >> 1);
 	*b = (x & 1) ? (uint8_t)((*b & 0xF0u) | i) : (uint8_t)((*b & 0x0Fu) | (i << 4));
 }
@@ -45,8 +85,13 @@ static void pal_reset(color_t c)
 {
 	pal[0] = c;
 	pal_n = 1;
-	pal_used = 1;
-	last_index = 0xFFu;
+	memset(pal_used, 0, sizeof pal_used);
+	pal_used[0] = 1;
+	last_index = 0xFFFFu;
+	if (pal_cap == PAL_MAX) {
+		memset(pal_hash, 0, sizeof pal_hash);
+		hash_put(c, 0);
+	}
 }
 
 // Squared distance, each channel scaled to 6 bits and weighted for the eye (green most, blue least)
@@ -61,24 +106,23 @@ static uint32_t color_dist(color_t a, color_t b)
 // gets the nearest color already there (on a dark theme the grays, which suit it)
 #define PAL_SOLID_RESERVE	4
 
-static uint8_t pal_index(color_t c)
+static uint16_t pal_index(color_t c)
 {
-	if (last_index != 0xFFu && c == last_color)
+	if (last_index != 0xFFFFu && c == last_color)
 		return last_index;
-	uint8_t i = 0;
-	while (i < pal_n && pal[i] != c)
-		i++;
+	uint16_t i = pal_find(c);
 	if (i == pal_n) {
-		if (pal_n < 16) {
+		if (pal_n < pal_cap) {
 			pal[pal_n++] = c;
+			hash_put(c, i);
 		} else {
-			for (i = 0; i < 16 && (pal_used >> i) & 1u; i++) {
+			for (i = 0; i < pal_cap && USED(i); i++) {
 			}
-			if (i < 16) {
-				pal[i] = c;	// an entry no pixel uses any more
-			} else {	// 16 colors on the screen: the nearest
+			if (i < pal_cap && pal_cap != PAL_MAX) {
+				pal[i] = c;	// an entry no pixel uses any more (bpp 4: bpp 8 keeps its hash simple)
+			} else {	// every color on the screen taken: the nearest
 				uint32_t best = UINT32_MAX;
-				for (uint8_t k = 0; k < 16; k++) {
+				for (uint16_t k = 0; k < pal_n; k++) {
 					uint32_t d = color_dist(c, pal[k]);
 					if (d < best) {
 						best = d;
@@ -88,30 +132,30 @@ static uint8_t pal_index(color_t c)
 			}
 		}
 	}
-	pal_used |= (uint16_t)(1u << i);
+	SET_USED(i);
 	last_color = c;
 	last_index = i;
 	return i;
 }
 
 #if CONFIG_FONT_AA
-static uint8_t pal_index_blend(color_t c)
+static uint16_t pal_index_blend(color_t c)
 {
-	int free_n = 16;
-	for (uint8_t i = 0; i < pal_n; i++) {
-		if (pal[i] == c) {
-			pal_used |= (uint16_t)(1u << i);
-			return i;
-		}
-		if ((pal_used >> i) & 1u)
-			free_n--;
+	uint16_t f = pal_find(c);
+	if (f < pal_n) {
+		SET_USED(f);
+		return f;
 	}
+	int free_n = pal_cap;
+	for (uint16_t i = 0; i < pal_n; i++)
+		if (USED(i))
+			free_n--;
 	if (free_n > PAL_SOLID_RESERVE)
 		return pal_index(c);
-	uint8_t best_i = 0;
+	uint16_t best_i = 0;
 	uint32_t best = UINT32_MAX;
-	for (uint8_t k = 0; k < pal_n; k++) {
-		if (!((pal_used >> k) & 1u))
+	for (uint16_t k = 0; k < pal_n; k++) {
+		if (!USED(k))
 			continue;	// free: its color isn't on the screen
 		uint32_t d = color_dist(c, pal[k]);
 		if (d < best) {
@@ -154,7 +198,7 @@ bool gfx_init(const hal_display_t *disp)
 	// The safe area only: every drawing call is clipped to it (gfx_clip, gfx_margins narrow it further), so the
 	// frame buffer's coordinates are the safe area's and the insets are the board's to paint (fill_insets). A
 	// palette's entry 0 is their color (the clear color, held while anything uses it), which captures need: bpp 4 only
-	fb_safe = disp->fb_safe_area && bpp == 4 && disp->fill_insets != NULL && (ox != 0 || oy != 0 || vw != width ||
+	fb_safe = disp->fb_safe_area && (bpp == 4 || bpp == 8) && disp->fill_insets != NULL && (ox != 0 || oy != 0 || vw != width ||
 		  vh != height);
 	if (fb_safe) {
 		fx = ox;
@@ -163,8 +207,8 @@ bool gfx_init(const hal_display_t *disp)
 		height = vh;
 		ox = oy = 0;
 	}
-	stride = bpp == 1 ? (width + 7) / 8 : bpp == 4 ? (width + 1) / 2 : width * 2;
-	if ((bpp != 1 && bpp != 16 && (bpp != 4 || !GFX_INDEXED || disp->flush_indexed == NULL)) ||
+	stride = bpp == 1 ? (width + 7) / 8 : bpp == 4 ? (width + 1) / 2 : bpp == 8 ? width : width * 2;
+	if ((bpp != 1 && bpp != 16 && ((bpp != 4 && bpp != 8) || !GFX_INDEXED || disp->flush_indexed == NULL)) ||
 	    (uint32_t)stride * (uint32_t)height > GFX_FB_BYTES || ph > (int)GFX_MAX_ROWS) {
 		width = height = pw = ph = 0;
 		vw = vh = 0;
@@ -175,6 +219,7 @@ bool gfx_init(const hal_display_t *disp)
 	insets_dirty = true;
 	gfx_clip_off();
 #if GFX_INDEXED
+	pal_cap = bpp == 8 ? PAL_MAX : 16;
 	pal_reset(0);		// the frame buffer starts as zeros
 	pal_n_sent = 0;
 #endif
@@ -212,10 +257,14 @@ static void span(int x0, int x1, int y, color_t c)
 		for (int x = x0; x < x1; x++)
 			*p++ = c;
 #if GFX_INDEXED
-	} else if (bpp == 4) {
-		uint8_t i = pal_index(c);
+	} else if (bpp == 4 || bpp == 8) {
+		uint16_t i = pal_index(c);
+		if (bpp == 8) {
+			memset(row + x0, (int)i, (size_t)(x1 - x0));
+			return;
+		}
 		for (int x = x0; x < x1; x++)
-			put4(row, x, i);
+			put_idx(row, x, i);
 #endif
 	} else {
 		for (int x = x0; x < x1; x++) {
@@ -237,6 +286,8 @@ static color_t raw_pixel(int x, int y)
 #if GFX_INDEXED
 	if (bpp == 4)
 		return pal[(row[x >> 1] >> ((x & 1) ? 0 : 4)) & 0x0Fu];
+	if (bpp == 8)
+		return pal[row[x]];
 #endif
 	return (row[x >> 3] >> (7 - (x & 7))) & 1u;
 }
@@ -252,8 +303,8 @@ static void edge_pixel(int x, int y, color_t fg, unsigned a)
 	}
 	color_t c = blend(fg, raw_pixel(x, y), a);
 #if GFX_INDEXED
-	if (bpp == 4) {
-		put4((uint8_t *)fb_words + y * stride, x, pal_index_blend(c));
+	if (bpp == 4 || bpp == 8) {
+		put_idx((uint8_t *)fb_words + y * stride, x, pal_index_blend(c));
 		return;
 	}
 #endif
@@ -309,7 +360,7 @@ void gfx_clear(color_t c)
 #endif
 	margin = c;
 #if GFX_INDEXED
-	if (bpp == 4) {		// nothing drawn before is left: the palette starts over with c
+	if (bpp == 4 || bpp == 8) {	// nothing drawn before is left: the palette starts over with c
 		pal_reset(c);
 		memset(fb_words, 0, (size_t)stride * (size_t)height);
 		return;
@@ -348,6 +399,14 @@ void gfx_read_packed(uint32_t off, uint8_t *out, size_t n)
 			out[k] = off < total ? ((const uint8_t *)fb_words)[off] : 0;
 		return;
 	}
+	if (bpp == 8) {		// a byte a pixel, the insets palette entry 0
+		uint32_t total = (uint32_t)pw * (uint32_t)ph;
+		for (size_t k = 0; k < n; k++, off++) {
+			int x = (int)(off % (uint32_t)pw), y = (int)(off / (uint32_t)pw);
+			out[k] = off < total && on_fb(&x, &y) ? ((const uint8_t *)fb_words)[y * stride + x] : 0;
+		}
+		return;
+	}
 	// bpp 4 (gfx_init): two pixels a byte, the insets palette entry 0
 	uint32_t pstride = ((uint32_t)pw + 1u) / 2u, total = pstride * (uint32_t)ph;
 	for (size_t k = 0; k < n; k++, off++) {
@@ -377,7 +436,7 @@ color_t gfx_palette(uint8_t i)
 	if (bpp == 1)
 		return i == 0 ? GFX_PAPER : GFX_INK;
 #if GFX_INDEXED
-	if (bpp == 4 && i < pal_n)
+	if ((bpp == 4 || bpp == 8) && i < pal_n)
 		return pal[i];
 #endif
 	return 0;
@@ -970,7 +1029,7 @@ void gfx_set_rest(void (*rest)(void))
 static void send_rows(int y0, int y1)
 {
 #if GFX_INDEXED
-	if (bpp == 4) {
+	if (bpp == 4 || bpp == 8) {
 		display->flush_indexed(fb_words, pal_sent, (uint16_t)y0, (uint16_t)y1);
 		return;
 	}
@@ -998,11 +1057,11 @@ void gfx_flush(void)
 	if (display == NULL)
 		return;
 #if GFX_INDEXED
-	if (bpp == 4) {		// an entry that changed color changes rows the hashes can't see
+	if (bpp == 4 || bpp == 8) {	// an entry that changed color changes rows the hashes can't see
 		for (int i = 0; i < pal_n_sent; i++)
 			if (pal[i] != pal_sent[i])
 				all_dirty = true;
-		memcpy(pal_sent, pal, sizeof pal);
+		memcpy(pal_sent, pal, (size_t)pal_n * sizeof pal[0]);
 		pal_n_sent = pal_n;
 	}
 #endif

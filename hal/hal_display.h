@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Après le bip
 // Display: the core draws into a frame buffer it owns and hands rows to the board to show
 #ifndef HAL_DISPLAY_H
 #define HAL_DISPLAY_H
@@ -21,12 +22,13 @@ typedef struct {
 typedef struct {
 	uint16_t width;		// visible pixels
 	uint16_t height;
-	// 16 (RGB565, native byte order in the frame buffer), 4 (16 colors: palette indexes, two pixels a byte, high
-	// nibble left; a full-resolution frame in a quarter of the RAM) or 1 (rows of bytes, MSB left)
+	// 16 (RGB565, native byte order in the frame buffer), 8 (256 colors: a palette index a byte; half the RAM),
+	// 4 (16 colors: palette indexes, two pixels a byte, high nibble left; a full-resolution frame in a quarter of the
+	// RAM) or 1 (rows of bytes, MSB left)
 	uint8_t bpp;
 	// Safe area: pixels at each edge that are hard to see (bezel, lens). The UI draws inside them; they stay background
 	uint8_t inset_top, inset_bottom, inset_left, inset_right;
-	// The frame buffer holds the safe area only, not the whole panel (bpp 4 only): nothing is drawn in the insets, so a
+	// The frame buffer holds the safe area only, not the whole panel (bpp 4 or 8 only): nothing is drawn in the insets, so a
 	// board whose RAM is short keeps (width x height - safe area) pixels fewer. flush_indexed then gets rows of a
 	// (width - inset_left - inset_right) x (height - inset_top - inset_bottom) buffer, its row 0 the safe area's top
 	// row, and shows them inside the insets; fill_insets(color) paints the four insets in the background color, which
@@ -37,7 +39,7 @@ typedef struct {
 	void (*init)(void);
 	// Show rows y0 .. y1-1 of a full width x height frame buffer (with fb_safe_area: of the safe area's buffer)
 	void (*flush)(const void *fb, uint16_t y0, uint16_t y1);
-	// bpp 4 instead of flush: the same with the palette, 16 RGB565 colors the indexes stand for
+	// bpp 4 or 8 instead of flush: the same with the palette, the 16 or 256 RGB565 colors the indexes stand for
 	void (*flush_indexed)(const void *fb, const uint16_t *palette, uint16_t y0, uint16_t y1);
 	void (*set_backlight)(uint8_t percent);
 	// Optional: the keypad's backlight, switched with the display's (on only while it is at the set brightness)
