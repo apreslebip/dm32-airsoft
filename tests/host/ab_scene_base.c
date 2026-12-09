@@ -171,3 +171,32 @@ void abs_apps(void)
 {
 	ab_apps_draw(2);
 }
+
+// SIM home_msg {"unA": 2, "lastA": "EN POSITION"}
+void abs_home_msg(void)
+{
+	ab_home_t m;
+	scene_home(&m);
+	set(m.a.msg, "EN POSITION");
+	m.a.msg_more = 1;
+	set(m.bar_left, "Lire");
+	m.bar_left_card = 0;
+	set(m.bar_right_key, "⌂");
+	set(m.bar_right, "Marquer lu");
+	ab_home_draw(&m);
+}
+
+// SIM home_scan {"w": "S", "hit": false}
+void abs_home_scan(void)
+{
+	ab_home_t m;
+	scene_home(&m);
+	memset(&m.b, 0, sizeof m.b);
+	m.b.kind = AB_CARD_SCAN;
+	set(m.b.list, "Scan · Harmattan");
+	set(m.b.line, "446.118");
+	set(m.b.freq_sub, "75");
+	m.b.sweep = true;
+	m.b.sweep_pos = 40;
+	ab_home_draw(&m);
+}

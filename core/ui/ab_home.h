@@ -40,6 +40,10 @@ typedef struct {
 	char tag2[AB_TEXT_MAX];		// expanded: the tag after the frequency ("POWER MID")
 	char line[AB_TEXT_MAX];		// compact: its one line ("HAUTE · 446.006"), freq_sub after it
 	uint8_t smeter;			// lit segments of 16
+	char msg[AB_TEXT_MAX];		// a message not read yet, in green with an envelope, in place of the tags (expanded)
+	uint8_t msg_more;		// or of the line (compact); msg_more: how many others ("+1")
+	bool sweep;			// the scan card sweeping: a bar under the line, its violet segment at sweep_pos %
+	uint8_t sweep_pos;
 } ab_chan_card_t;
 
 typedef struct {

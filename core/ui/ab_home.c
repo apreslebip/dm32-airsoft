@@ -96,6 +96,38 @@ static int32_t freq(int32_t x, int32_t base, const char *main, const char *sub, 
 	return x;
 }
 
+// .env: the envelope, 13 x 10, a 1.5 px stroke (drawn 1 px here), its flap a V to the middle
+static void envelope(int32_t x, int32_t base, color_t c)
+{
+	int ex = (int)((x + 64) >> 7), ey = (int)(base >> 7) - 10;
+	gfx_fill(ex, ey, 13, 1, c);
+	gfx_fill(ex, ey + 9, 13, 1, c);
+	gfx_fill(ex, ey, 1, 10, c);
+	gfx_fill(ex + 12, ey, 1, 10, c);
+	for (int i = 0; i < 6; i++) {
+		gfx_pixel(ex + 1 + i, ey + 1 + i * 4 / 5, c);
+		gfx_pixel(ex + 11 - i, ey + 1 + i * 4 / 5, c);
+	}
+}
+
+// .msgl: "+N " if there are others, the envelope, then the message, green, cut with an ellipsis
+static void msg_line(const ab_chan_card_t *c, int32_t base)
+{
+	const ab_font_t *f = &ab_font_r14;
+	int32_t x = IN_X;
+	if (c->msg_more) {
+		char n[8] = "+";
+		n[1] = (char)('0' + (c->msg_more > 9 ? 9 : c->msg_more));
+		n[2] = ' ';
+		n[3] = 0;
+		x = ab_text(f, x, base, n, AB_GREEN, 0);
+	}
+	envelope(x, base, AB_GREEN);
+	x += P(10);					// .env { margin-right: -3px }
+	ab_text_fit(f, x, base, " ", AB_GREEN, 0, IN_X + IN_W);
+	ab_text_fit(f, x + ab_text_width(f, " ", 0), base, c->msg, AB_GREEN, 0, IN_X + IN_W);
+}
+
 // The children of a card, top to bottom: margin-top and height, so the card's own height and the space-between or
 // centered distribution can be worked out before anything is drawn
 typedef struct {
@@ -137,14 +169,14 @@ static void chan_stack(const ab_chan_card_t *c, ab_stack_t *s)
 		s->h[s->n++] = P(42);				// .big { line-height: 1.05 } at 40 px
 		s->mt[s->n] = P(2);
 		s->h[s->n++] = LH14;				// .to
-		s->mt[s->n] = P(5);				// .tags, its spans' line-height 19px
-		s->h[s->n++] = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r14 : NULL, P(19)).h;
+		s->mt[s->n] = P(5);				// .tags (spans' line-height 19px) or .msgl (19 px)
+		s->h[s->n++] = c->msg[0] ? P(19) : line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r14 : NULL, P(19)).h;
 	} else {
 		s->mt[s->n] = P(3);				// .ln2, .fd's line-height 1.2 of its own size
-		s->h[s->n++] = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, 1333).h;
+		s->h[s->n++] = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, LH14).h;
 	}
-	s->mt[s->n] = P(6);
-	s->h[s->n++] = P(7);					// .sm
+	s->mt[s->n] = c->sweep ? P(7) : P(6);			// .sweep (4 px, the card keeps its height) or .sm
+	s->h[s->n++] = c->sweep ? P(6) : P(7);
 }
 
 static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
@@ -167,14 +199,27 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 		ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
 		line_t tl = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r14 : NULL, P(19));
 		base = ab_baseline_at(top[3], tl.base);
-		x = freq(IN_X, base, c->freq, c->freq_sub, AB_TX);
-		ab_text(&ab_font_r14, x + P(12), base, c->tag2, AB_TX, 0);		// .tags { gap: 12px }
+		if (c->msg[0]) {
+			msg_line(c, base);
+		} else {
+			x = freq(IN_X, base, c->freq, c->freq_sub, AB_TX);
+			ab_text(&ab_font_r14, x + P(12), base, c->tag2, AB_TX, 0);	// .tags { gap: 12px }
+		}
 		smeter(top[4], c->smeter);
 	} else {
-		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, 1333);
+		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, LH14);
 		int32_t base = ab_baseline_at(top[1], ll.base);
-		freq(IN_X, base, c->line, c->freq_sub, AB_TX);
-		smeter(top[2], c->smeter);
+		if (c->msg[0])
+			msg_line(c, base);
+		else
+			freq(IN_X, base, c->line, c->freq_sub, AB_TX);
+		if (c->sweep) {
+			// .sweep: 4 px, radius 2, --ln; its segment 22 % wide, violet, sliding (left: 0..78 %)
+			ab_box(IN_X, top[2], IN_W, P(4), 2, 0, AB_LN, AB_LN, true);
+			ab_box(IN_X + IN_W * c->sweep_pos / 100, top[2], IN_W * 22 / 100, P(4), 2, 0, AB_VIOLET, AB_VIOLET, true);
+		} else {
+			smeter(top[2], c->smeter);
+		}
 	}
 }
 

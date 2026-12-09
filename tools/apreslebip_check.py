@@ -75,6 +75,8 @@ def main():
 	ap.add_argument("--chrome", default=CHROME)
 	ap.add_argument("--only", help="these scenes only, comma separated")
 	a = ap.parse_args()
+	a.out = os.path.abspath(a.out)		# Chrome takes the page as a file:// URL and the screenshot as a path
+	a.sim = os.path.abspath(a.sim)
 	os.makedirs(a.out, exist_ok=True)
 	page = os.path.join(a.out, "ref.html")
 	ref_page(a.sim, page)

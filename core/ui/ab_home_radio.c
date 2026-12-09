@@ -7,6 +7,7 @@
 #include <string.h>
 #include "ab_call.h"
 #include "ab_home_radio.h"
+#include "ui_svc.h"
 
 static void copy(char *d, size_t n, const char *s)
 {
@@ -112,6 +113,35 @@ void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m)
 	} else
 #endif
 		card_main(v, &m->a, AB_CARD_A);
+#if CONFIG_SCAN
+	if (s->scanning && !m->has_b) {
+		// the scan, under A: what it sweeps now and a sliding bar (a hit: RX, the S-meter)
+		m->has_b = true;
+		ab_chan_card_t *c = &m->b;
+		memset(c, 0, sizeof *c);
+		c->kind = AB_CARD_SCAN;
+		snprintf(c->list, sizeof c->list, "Scan · %s", v->zone_name);
+		freq(v->ch.rx_hz, c->line, sizeof c->line, c->freq_sub);
+		if (v->state == RS_RX) {
+			copy(c->state, sizeof c->state, "RX");
+			c->smeter = meter(v->rssi_dbm);
+		} else {
+			c->sweep = true;
+			c->sweep_pos = (uint8_t)(s->now_ms / 40u % 78u);
+		}
+	}
+#endif
+	if (s->unread > 0) {
+		// the newest message not read yet, in green in A's card (+N the others)
+		for (uint16_t i = 0, n = ui_svc_msg_count(); i < n; i++) {
+			ui_msg_t msg;
+			if (ui_svc_msg_get(i, &msg) && msg.unread) {
+				copy(m->a.msg, sizeof m->a.msg, msg.text);
+				break;
+			}
+		}
+		m->a.msg_more = (uint8_t)(s->unread > 1 ? (s->unread - 1 > 9 ? 9 : s->unread - 1) : 0);
+	}
 	copy(m->bar_left_key, sizeof m->bar_left_key, "P1");
 	if (s->unread > 0) {
 		// a message not read yet: P1 reads it, the back key marks everything read
