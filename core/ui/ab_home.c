@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Après le bip
+// Home, laid out as the simulator's CSS lays it out (ab_home.h). Every length is the CSS one in 1/128 px; the comments
+// name the rule it comes from in dm32/index.html.
+#include <string.h>
+#ifdef AB_TRACE
+#include <stdio.h>
+#endif
+#include "ab_home.h"
+#include "ab_text.h"
+
+#define P(n)		AB_PX(n)
+#define LH14		2150		// line-height 1.2 at 14 px: 16.8 px as Chrome's layout unit holds it (16.796875)
+#define CARD_X		P(4)		// .card { margin: 4px 4px 0 }
+#define CARD_W		P(212)
+#define IN_X		P(11)		// border 1 + padding 6
+#define IN_W		P(198)
+#define BAR_H		P(24)		// .bb { height: 24px }
+#define SCR_H		P(310)
+
+// A line box: its height and where the baseline sits in it, for a strut (the block's font and line height) and an
+// optional inline run in another font and line height (CSS 2 10.8: half-leading above and below each)
+typedef struct {
+	int32_t h, base;
+} line_t;
+
+static void lb_above_below(const ab_font_t *f, int32_t lh, int32_t *above, int32_t *below)
+{
+	int32_t half = (lh - AB_U(f->asc) - AB_U(f->desc)) / 2;
+	*above = AB_U(f->asc) + half;
+	*below = lh - *above;
+}
+
+static line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2)
+{
+	int32_t a, b;
+	lb_above_below(f, lh, &a, &b);
+	if (f2 != NULL) {
+		int32_t a2, b2;
+		lb_above_below(f2, lh2, &a2, &b2);
+		if (a2 > a)
+			a = a2;
+		if (b2 > b)
+			b = b2;
+	}
+	return (line_t){ a + b, a };
+}
+
+// .lt: the card's letter, w x w with a 1 px border and radius 2, its text centered, its baseline on base
+// raw: the line's baseline as laid out (the box sits on it), text: the one its text is painted on
+static void letter(int32_t x, int32_t raw, int32_t text, int32_t w, int32_t lh, char c, color_t col, bool filled)
+{
+	const ab_font_t *f = &ab_font_b14;
+	int32_t a, b, ox, oy;
+	lb_above_below(f, lh, &a, &b);
+	int32_t top = raw - P(1) - a;		// the letter's baseline: its border, then its own line box
+	ab_snap_get(&ox, &oy);
+	ab_snap_origin(0, 0);			// an inline box: snapped where it is
+	ab_box(x, top, w, w, 2, 1, col, col, filled);
+	ab_snap_origin(ox, oy);
+	char s[2] = { c, 0 };
+	ab_text(f, x + P(1) + (w - P(2) - (int32_t)(f->adv / 32)) / 2, text, s, filled ? AB_BFG : col, 0);
+}
+
+static color_t card_color(ab_card_kind_t k)
+{
+	return k == AB_CARD_A ? AB_BLUE : k == AB_CARD_B ? AB_AMBER : k == AB_CARD_SCAN ? AB_VIOLET : AB_GREEN;
+}
+
+static char card_letter(ab_card_kind_t k)
+{
+	return k == AB_CARD_A ? 'A' : k == AB_CARD_B ? 'B' : k == AB_CARD_SCAN ? 'S' : 'E';
+}
+
+// .hd: the letter, the list's name, and a word against the right edge, all in --sub; the letter filled on the card
+// PTT goes out on (.card.on .lt)
+static void header(int32_t top, ab_card_kind_t k, bool on, const char *name, const char *right)
+{
+	const ab_font_t *f = &ab_font_r14;
+	int32_t base = ab_baseline(f, top, LH14);
+	letter(IN_X, ab_baseline_raw(f, top, LH14), base, P(16), P(14), card_letter(k), card_color(k), on);
+	ab_text(f, IN_X + P(16) + P(4), base, name, AB_SUB, 0);		// .lt { margin-right: 4px }
+	ab_text(f, IN_X + IN_W - ab_text_width(f, right, 0), base, right, AB_SUB, 0);
+}
+
+// .sm: 16 squares of 7 px, 3 apart, radius 2; the lit ones green
+static void smeter(int32_t top, uint8_t lit)
+{
+	for (int i = 0; i < 16; i++)
+		ab_box(IN_X + P(10) * i, top, P(7), P(7), 2, 0, AB_LN, i < lit ? AB_GREEN : AB_LN, true);
+}
+
+// A frequency with its last digits small and dim (.fd { font-size: .62em; margin-left: 1px; color: --sub })
+static int32_t freq(int32_t x, int32_t base, const char *main, const char *sub, color_t c)
+{
+	x = ab_text(&ab_font_r14, x, base, main, c, 0);
+	if (sub[0])
+		x = ab_text(&ab_font_r868, x + P(1), base, sub, AB_SUB, 0);
+	return x;
+}
+
+// The children of a card, top to bottom: margin-top and height, so the card's own height and the space-between or
+// centered distribution can be worked out before anything is drawn
+typedef struct {
+	int32_t mt[6], h[6];
+	int n;
+} ab_stack_t;
+
+static int32_t stack_h(const ab_stack_t *s)
+{
+	int32_t h = P(2) + P(4) + P(6);		// border, padding top and bottom
+	for (int i = 0; i < s->n; i++)
+		h += s->mt[i] + s->h[i];
+	return h;
+}
+
+// Each child's top: space-between (the card PTT goes out on) spreads the extra height between the children,
+// center puts half of it above them
+static void stack_place(const ab_stack_t *s, int32_t card_y, int32_t card_h, bool spread, int32_t *top)
+{
+	int32_t extra = card_h - stack_h(s), y = card_y + P(1) + P(4);
+	if (!spread || s->n < 2)
+		y += extra / 2;
+	for (int i = 0; i < s->n; i++) {
+		y += s->mt[i];
+		top[i] = y;
+		y += s->h[i];
+		if (spread && s->n > 1)
+			y += extra / (s->n - 1);
+	}
+}
+
+static void chan_stack(const ab_chan_card_t *c, ab_stack_t *s)
+{
+	s->n = 0;
+	s->mt[s->n] = 0;
+	s->h[s->n++] = LH14;					// .hd
+	if (c->expanded) {
+		s->mt[s->n] = P(2);
+		s->h[s->n++] = P(42);				// .big { line-height: 1.05 } at 40 px
+		s->mt[s->n] = P(2);
+		s->h[s->n++] = LH14;				// .to
+		s->mt[s->n] = P(5);				// .tags, its spans' line-height 19px
+		s->h[s->n++] = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r868 : NULL, P(19)).h;
+	} else {
+		s->mt[s->n] = P(3);				// .ln2, .fd's line-height 1.2 of its own size
+		s->h[s->n++] = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r868 : NULL, 1333).h;
+	}
+	s->mt[s->n] = P(6);
+	s->h[s->n++] = P(7);					// .sm
+}
+
+static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
+{
+	ab_stack_t s;
+	int32_t top[6];
+	chan_stack(c, &s);
+	stack_place(&s, y, h, c->expanded, top);
+	ab_snap_origin(0, 0);
+	ab_box(CARD_X, y, CARD_W, h, 3, 1, c->expanded ? card_color(c->kind) : AB_LN, AB_SUR, true);
+	ab_snap_origin(CARD_X, y);
+	header(top[0], c->kind, c->expanded, c->list, c->state);
+	if (c->expanded) {
+		// .big { margin-left: -1px; letter-spacing: -1px }
+		ab_text_box(&ab_font_b40, IN_X - P(1), top[1], P(42), c->big, AB_TX, -P(1));
+		int32_t base = ab_baseline(&ab_font_r14, top[2], LH14);
+		int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);
+		ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
+		line_t tl = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r868 : NULL, P(19));
+		base = (int32_t)((top[3] + 64) >> 7) * 128 + (tl.base & ~127);
+		x = freq(IN_X, base, c->freq, c->freq_sub, AB_TX);
+		ab_text(&ab_font_r14, x + P(12), base, c->tag2, AB_TX, 0);		// .tags { gap: 12px }
+		smeter(top[4], c->smeter);
+	} else {
+		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r868 : NULL, 1333);
+		int32_t base = (int32_t)((top[1] + 64) >> 7) * 128 + (ll.base & ~127);
+		freq(IN_X, base, c->line, c->freq_sub, AB_TX);
+		smeter(top[2], c->smeter);
+	}
+}
+
+static void team_stack(const ab_home_t *m, ab_stack_t *s)
+{
+	s->n = 0;
+	s->mt[s->n] = 0;
+	s->h[s->n++] = LH14;
+	for (int i = 0; i < m->team_n && s->n < 6; i++) {
+		s->mt[s->n] = i == 0 ? P(2) : 0;
+		s->h[s->n++] = LH14;
+	}
+}
+
+static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
+{
+	ab_stack_t s;
+	int32_t top[6];
+	team_stack(m, &s);
+	stack_place(&s, y, h, false, top);
+	ab_snap_origin(0, 0);
+	ab_box(CARD_X, y, CARD_W, h, 3, 1, AB_LN, AB_SUR, true);
+	ab_snap_origin(CARD_X, y);
+	header(top[0], AB_CARD_TEAM, false, "Equipe", m->team_note);
+	const ab_font_t *f = &ab_font_r14;
+	for (int i = 0; i < m->team_n && i + 1 < s.n; i++) {
+		int32_t base = ab_baseline(f, top[i + 1], LH14);
+		ab_text(f, IN_X, base, m->team[i].name, AB_TX, 0);
+		ab_text(f, IN_X + IN_W - ab_text_width(f, m->team[i].where, 0), base, m->team[i].where, AB_TX, 0);
+	}
+}
+
+// .bb: 24 px at the bottom, a 1 px rule on top, padding 0 5px, items centered: "P1 what [letter]" ... "what P2"
+static void bar_draw(const ab_home_t *m)
+{
+	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b14;
+	int32_t y = SCR_H - BAR_H;
+	ab_snap_origin(0, 0);
+	ab_fill(0, y, P(220), BAR_H, AB_BG);
+	ab_fill(0, y, P(220), P(1), AB_LN);
+	int32_t top = y + P(1) + (BAR_H - P(1) - LH14) / 2;
+	int32_t base = ab_baseline(f, top, LH14), base_raw = ab_baseline_raw(f, top, LH14);
+	int32_t x = ab_text(fb, P(5), base, "P1", AB_TX, 0) + P(3);	// .bb b { margin-right: 3px }
+	x = ab_text(f, x, base, m->bar_left, AB_SUB, 0);
+	if (m->bar_left_card) {
+		x = ab_text(f, x, base, " ", AB_SUB, 0);
+		ab_card_kind_t k = m->bar_left_card == 'B' ? AB_CARD_B : m->bar_left_card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
+		letter(x + P(3), base_raw, base, P(15), P(13), m->bar_left_card, card_color(k), true);	// .bb .lt { margin: 0 5px 0 3px }
+	}
+	int32_t w = ab_text_width(f, m->bar_right, 0) + P(3) + ab_text_width(fb, "P2", 0);
+	x = ab_text(f, P(215) - w, base, m->bar_right, AB_SUB, 0);
+	ab_text(fb, x + P(3), base, "P2", AB_TX, 0);
+}
+
+void ab_home_draw(const ab_home_t *m)
+{
+	gfx_clear(AB_BG);
+	// .scr: a column above the bar (padding-bottom 24px), each card 4px below the last and growing by the same share
+	// of what is left (flex: 1 1 auto)
+	ab_stack_t sa, sb, se;
+	chan_stack(&m->a, &sa);
+	int32_t ha = stack_h(&sa), hb = 0, he = 0, n = 1;
+	if (m->has_b) {
+		chan_stack(&m->b, &sb);
+		hb = stack_h(&sb);
+		n++;
+	}
+	if (m->has_team) {
+		team_stack(m, &se);
+		he = stack_h(&se);
+		n++;
+	}
+	int32_t free = (SCR_H - BAR_H) - (ha + hb + he + P(4) * n), grow = free > 0 ? free / n : 0;
+	// Chrome hands out the free space one item at a time, each taking its share of what is left (A 13, then B and the
+	// team 13.5 of 40): the first share whole, the rest of it to the others
+	int32_t grow_rest = free > 0 && n > 1 ? (free - grow) / (n - 1) : grow;
+#ifdef AB_TRACE
+	printf("naturals %d %d %d free %d grow %d\n", (int)ha, (int)hb, (int)he, (int)free, (int)grow);
+#endif
+	int32_t y = P(4);
+	chan_draw(&m->a, y, ha + grow);
+	y += ha + grow + P(4);
+	if (m->has_b) {
+		chan_draw(&m->b, y, hb + grow_rest);
+		y += hb + grow_rest + P(4);
+	}
+	if (m->has_team)
+		team_draw(m, y, he + grow_rest);
+	bar_draw(m);
+}

@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Après le bip
+// Draws Home (core/ui/ab_home.c) for a fixed scene on the DM-32UV's frame buffer (256 colors, the safe area 220 x
+// 310) and writes it as a binary PPM, to be compared with the web simulator's screenshot of the same scene
+// (tools/apreslebip_compare.py).
+//     abHomeRender SCENE OUT.ppm      SCENE: home (the simulator's start: A on GOLF, B on HAUTE, the team)
+#include <stdio.h>
+#include <string.h>
+#include "ab_home.h"
+#include "gfx.h"
+
+static void d_init(void) {}
+static void d_flush(const void *fb, const uint16_t *pal, uint16_t y0, uint16_t y1)
+{
+	(void)fb;
+	(void)pal;
+	(void)y0;
+	(void)y1;
+}
+static void d_insets(uint16_t c) { (void)c; }
+static hal_display_t disp = { .width = 240, .height = 320, .bpp = 8, .inset_left = 10, .inset_right = 10,
+			      .inset_top = 5, .inset_bottom = 5, .fb_safe_area = true, .fill_insets = d_insets,
+			      .init = d_init, .flush_indexed = d_flush };
+
+static void set(char *d, const char *s) { strcpy(d, s); }
+
+static void scene_home(ab_home_t *m)
+{
+	memset(m, 0, sizeof *m);
+	m->a.kind = AB_CARD_A;
+	m->a.expanded = true;
+	set(m->a.list, "TACFOR RDS");
+	set(m->a.state, "PTT");
+	set(m->a.big, "GOLF");
+	set(m->a.to_em, "Groupe");
+	set(m->a.to, " · 8 radios");
+	set(m->a.freq, "438.250");
+	set(m->a.freq_sub, "00");
+	set(m->a.tag2, "POWER MID");
+	m->has_b = true;
+	m->b.kind = AB_CARD_B;
+	set(m->b.list, "TACFOR RDS");
+	set(m->b.state, "écoute");
+	set(m->b.line, "HAUTE · 446.006");
+	set(m->b.freq_sub, "25");
+	m->has_team = true;
+	set(m->team_note, "3 plus proches");
+	m->team_n = 3;
+	set(m->team[0].name, "Ines");
+	set(m->team[0].where, "80 m O");
+	set(m->team[1].name, "Paul");
+	set(m->team[1].where, "120 m NE");
+	set(m->team[2].name, "Marc");
+	set(m->team[2].where, "310 m S");
+	set(m->bar_left, "Réglages");
+	m->bar_left_card = 'A';
+	set(m->bar_right, "Menu");
+}
+
+int main(int argc, char **argv)
+{
+	if (argc != 3 || strcmp(argv[1], "home") != 0) {
+		fprintf(stderr, "usage: abHomeRender home OUT.ppm\n");
+		return 2;
+	}
+	if (!gfx_init(&disp)) {
+		fprintf(stderr, "gfx_init failed\n");
+		return 1;
+	}
+	ab_home_t m;
+	scene_home(&m);
+	ab_home_draw(&m);
+	FILE *f = fopen(argv[2], "wb");
+	if (f == NULL)
+		return 1;
+	int w = gfx_width(), h = gfx_height();
+	fprintf(f, "P6\n%d %d\n255\n", w, h);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++) {
+			color_t c = gfx_get_pixel(x, y);
+			unsigned char rgb[3] = { (unsigned char)((c >> 11) * 255 / 31), (unsigned char)(((c >> 5) & 63) * 255 / 63),
+						 (unsigned char)((c & 31) * 255 / 31) };
+			fwrite(rgb, 1, 3, f);
+		}
+	fclose(f);
+	return 0;
+}
