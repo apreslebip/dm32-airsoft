@@ -218,16 +218,17 @@ static void bar_draw(const ab_home_t *m)
 	ab_fill(0, y, P(220), P(1), AB_LN);
 	int32_t top = y + P(1) + (BAR_H - P(1) - LH14) / 2;
 	int32_t base = ab_baseline(f, top, LH14), base_raw = ab_baseline_raw(f, top, LH14);
-	int32_t x = ab_text(fb, P(5), base, "P1", AB_TX, 0) + P(3);	// .bb b { margin-right: 3px }
+	int32_t x = ab_text(fb, P(5), base, m->bar_left_key, AB_TX, 0) + P(3);	// .bb b { margin-right: 3px }
 	x = ab_text(f, x, base, m->bar_left, AB_SUB, 0);
 	if (m->bar_left_card) {
 		x = ab_text(f, x, base, " ", AB_SUB, 0);
 		ab_card_kind_t k = m->bar_left_card == 'B' ? AB_CARD_B : m->bar_left_card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
 		letter(x + P(3), base_raw, base, P(15), P(13), m->bar_left_card, card_color(k), true);	// .bb .lt { margin: 0 5px 0 3px }
 	}
-	int32_t w = ab_text_width(f, m->bar_right, 0) + P(3) + ab_text_width(fb, "P2", 0);
+	int32_t w = ab_text_width(f, m->bar_right, 0) + P(3) + ab_text_width(fb, m->bar_right_key, 0);
 	x = ab_text(f, P(215) - w, base, m->bar_right, AB_SUB, 0);
-	ab_text(fb, x + P(3), base, "P2", AB_TX, 0);
+	// .bb .rk b { margin-left: 3px }; .kg (EXIT) green
+	ab_text(fb, x + P(3), base, m->bar_right_key, strcmp(m->bar_right_key, "⌂") == 0 ? AB_GREEN : AB_TX, 0);
 }
 
 void ab_home_draw(const ab_home_t *m)

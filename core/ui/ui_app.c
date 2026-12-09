@@ -18,6 +18,7 @@
 #include "ui_nav.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
+#include "ab_home_radio.h"
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
 #include "i18n.h"
@@ -1151,8 +1152,62 @@ bool ui_talk_step(int dir)
 }
 #endif
 
+// Après le bip: Home's keys as the simulator's grammar has them (dm32/index.html, "Grammaire des touches"): P1 acts on
+// what the screen shows (reads the waiting message, or the active card's settings), P2 opens the menu, OK the choice of
+// what sits under A, Up / Down go from one card to the other, the knob changes the active card's value (the DMR
+// destination, or the FM channel), Back marks the messages read. Holds and the other keys keep the radio's meanings.
+// The card settings, the menu and the choice under A are the radio's own screens until ours replace them
+static bool ab_home_key(const input_event_t *ev)
+{
+	if (ev->gesture != GESTURE_PRESS && !(ev->action == ACT_ENC_STEP || (is_nav(ev) && ev->gesture == GESTURE_REPEAT)))
+		return false;
+	switch (ev->action) {
+	case ACT_NAV_LEFT:		// P1
+		if (ui_st.unread > 0)
+			ui_push(SCR_MESSAGES, 0);
+		else
+			ui_push(SCR_QUICK, 0);
+		return true;
+	case ACT_NAV_RIGHT:		// P2
+		ui_push(SCR_HUB, 0);
+		return true;
+	case ACT_SELECT:		// OK
+#if CONFIG_DUAL_WATCH
+		ui_push(SCR_DUAL, 0);
+#endif
+		return true;
+	case ACT_NAV_UP:
+	case ACT_NAV_DOWN:
+#if CONFIG_DUAL_WATCH
+		if (ui_st.dual.on)
+			ui_dual_select(ui_st.dual.sel ? 0u : 1u);
+#endif
+		return true;
+	case ACT_ENC_STEP:
+#if CONFIG_DMR
+		if (view->ch.mode == RADIO_MODE_DMR && !view->vfo && ui_talk_step(nav_dir(ev)))
+			return true;
+#endif
+		radio_req_channel_step(nav_dir(ev));
+		return true;
+	case ACT_BACK:
+		if (ui_st.unread > 0) {
+			for (uint16_t i = 0, n = ui_svc_msg_count(); i < n; i++)
+				ui_svc_msg_read(i);
+			ui_st.unread = 0;
+			ui_toast("Marqué lu");
+			return true;
+		}
+		return false;
+	default:
+		return false;
+	}
+}
+
 bool ui_home_key(const input_event_t *ev)
 {
+	if (ab_home_key(ev))
+		return true;
 #if CONFIG_DUAL_WATCH
 	if (ui_dual_home_key(ev))
 		return true;
@@ -1284,9 +1339,19 @@ bool ui_home_key(const input_event_t *ev)
 	}
 }
 
+// Après le bip: Home as the web simulator draws it (ab_home.c); the radio's own call screens and banners stay theirs
 void ui_home_draw(void)
 {
-	ui_draw_home(view, &ui_st);
+	// Until the simulator's transmit and receive screens are ported: the radio's own call screen while PTT is held and
+	// while a DMR call comes in, so what goes out and who talks is always shown
+	if (view->state == RS_TX || view->state == RS_TX_DENIED ||
+	    (view->state == RS_RX && view->ch.mode == RADIO_MODE_DMR)) {
+		ui_draw_home(view, &ui_st);
+		return;
+	}
+	static ab_home_t m;
+	ab_home_from_view(view, &ui_st, &m);
+	ab_home_draw(&m);
 }
 
 // --- Quick settings (information-architecture.md 5) ---

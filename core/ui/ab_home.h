@@ -55,9 +55,12 @@ typedef struct {
 	char team_note[AB_TEXT_MAX];	// header, right: "3 plus proches"
 	uint8_t team_n;
 	ab_mate_t team[AB_TEAM_MAX];
-	char bar_left[AB_TEXT_MAX];	// after "P1": "Réglages"
+	// The bar (BB): a key and what it does on the left, the same on the right; a right key "⌂" (EXIT) is green
+	char bar_left_key[4];		// "P1"
+	char bar_left[AB_TEXT_MAX];	// "Réglages"
 	char bar_left_card;		// the card letter after it, or 0
-	char bar_right[AB_TEXT_MAX];	// before "P2": "Menu"
+	char bar_right_key[8];		// "P2", "⌂"
+	char bar_right[AB_TEXT_MAX];	// "Menu", "Marquer lu"
 } ab_home_t;
 
 void ab_home_draw(const ab_home_t *m);
