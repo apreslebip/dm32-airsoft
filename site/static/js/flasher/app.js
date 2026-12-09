@@ -1202,7 +1202,7 @@ function selectRadio(r) {
 	S.radio = r;
 	S.board = fb().boards[r.flash.board];
 	S.selection = new Selection(r, S.data.features, S.data.variants);
-	S.selection.useVariant("full");
+	S.selection.useVariant(Selection.startVariant(S.data.variants));
 	S.langAdded = null;
 	S.firmware = null;
 	S.buildOptions = {};
@@ -1234,7 +1234,7 @@ function useVariantBoard(code) {
 	S.radio = rec;
 	S.board = fb().boards[rec.flash.board];
 	S.selection = new Selection(rec, S.data.features, S.data.variants);
-	S.selection.useVariant("full");
+	S.selection.useVariant(Selection.startVariant(S.data.variants));
 	S.langAdded = null;
 	S.firmware = null;
 	S.buildOptions = {};
@@ -1269,7 +1269,7 @@ function buildView() {
 			if (yes === "release") dropVersion(false);	// and go on with the release
 		}
 		if (!S.firmware && S.sim) await ensureFirmware();
-		if (!S.firmware && !S.sim) await requestBuild(draw);
+		if (!S.firmware && !S.sim) await (API ? requestBuild(draw) : releaseImage(draw));
 		if (S.firmware || S.sim) next();
 	};
 	const forward = S.forward;
@@ -1287,7 +1287,8 @@ function buildView() {
 	// the language the radio starts in (LANG_DEFAULT_<CODE>): a choice of its own, not a feature in the groups. Picked,
 	// or on an installation the page's language when its pack is on; an update keeps the radio's
 	const startChoice = () => {
-		const langs = startLanguages(S.data.features, sel);
+		// without a build service only the languages already in the image can be picked
+		const langs = startLanguages(S.data.features, sel).filter((l) => API || l.included);
 		if (langs.length < 2) return null;
 		const cur = startLanguage(S.data.features, sel);
 		return h("div", { class: "start-lang" },
@@ -1327,7 +1328,7 @@ function buildView() {
 			h("strong", {}, vtitle(v)),
 			h("span", { class: "small" }, v.summary),
 			h("span", { class: "small muted" }, t("flash.build.count", { n: S.radio.config[v.id].length, total: supportedCount }))));
-		cards.push(card(!match, () => {
+		if (API) cards.push(card(!match, () => {
 			S.customPicked = true;
 			for (const g of S.data.groups) S.openGroups.add(g);
 			draw();
@@ -1386,7 +1387,7 @@ function buildView() {
 					: t("flash.build.custom_start")));
 		const busy = building && !S.build.error;
 		const missing = buildOptions().find((o) => !S.buildOptions?.[o.name]) || (gate?.need() ? { title: gate.need() } : null);
-		forward(button(busy ? [spinner(), t("flash.nav.building")] : t(missing ? "flash.nav.choose" : S.firmware || S.sim ? `flash.nav.to_${stepsFor()[S.step + 1]}`
+		forward(button(busy ? [spinner(), t("flash.nav.building")] : t(missing ? "flash.nav.choose" : S.firmware || S.sim || !API ? `flash.nav.to_${stepsFor()[S.step + 1]}`
 			: VERSION_REF ? "flash.nav.build_version" : "flash.nav.build", { what: missing?.title.toLowerCase(), ref: VERSION_REF && versionShort() }), go, { primary: true, disabled: busy || !!missing || !!gate?.refused() }), summary);
 		// every image, prebuilt choice or not, comes from the build service (or is the user's own)
 		// the image's state, then building it yourself: one line and a fold under the features, not a card of its own
@@ -1394,6 +1395,7 @@ function buildView() {
 			S.firmware ? imageReady()
 				: building && S.build.error ? buildErrorNotice(S.build.error)
 				: building ? h("p", { class: "muted", role: "status" }, spinner(), S.build.text)
+				: !API ? null
 				: h("p", { class: "small muted" }, t(S.sim ? "flash.sim.image" : VERSION_REF ? "flash.build.version_on_request" : "flash.build.on_request", { ref: versionShort() })),
 			h("details", { class: "small" }, h("summary", {}, t("flash.build.self_title")),
 				h("p", {}, t("flash.build.self_text")), h("pre", {}, h("code", {}, sel.makeCommand(S.buildOptions))),
@@ -1406,12 +1408,12 @@ function buildView() {
 				S.radio.status !== "supported" ? notice(t(S.radio.backup?.stock === "none" ? "flash.build.untested_keep_file" : "flash.build.untested", { name: S.radio.name }), "bad") : null,
 				gate?.view(),
 				...options,
-				h("p", {}, t("flash.build.lead")),
+				API ? h("p", {}, t("flash.build.lead")) : null,
 				h("div", { class: "choice-grid", role: "radiogroup" }, cards),
-				packNotice(),
+				API ? packNotice() : null,
 				startChoice(),
-				h("h3", {}, t("flash.build.features_title")),
-				h("div", { class: "feature-groups" }, groups),
+				API ? h("h3", {}, t("flash.build.features_title")) : null,
+				API ? h("div", { class: "feature-groups" }, groups) : null,
 				image));
 	};
 	draw();
@@ -1520,6 +1522,27 @@ async function buildImage({ board, flashBoard, ref, features, options, id }, sai
 	for (const [name, value] of Object.entries(options))
 		if (m.build_options?.[name] !== value) throw new Error(t("flash.build.wrong_options", { name, value }));
 	return { manifest: m, image: img, build: b.id };
+}
+
+// Après le bip: without a build service, the prebuilt image of the selected variant comes from this site
+// (data/releases.json), checked against its SHA-256 there and against its manifest
+async function releaseImage(redraw) {
+	const sel = S.selection, key = selectionKey(sel), variant = sel.matches(startCode);
+	S.build = { selection: key, text: t("flash.build.sending") };
+	redraw();
+	try {
+		const rel = S.data.releases.filter((x) => x.board === S.radio.id && (x.variant || "full") === variant).at(-1);
+		if (!rel) throw new Error("This page has no prebuilt image for this build.");
+		const [m, img] = await Promise.all([fetch(ROOT + rel.manifest).then((r) => r.json()),
+			fetch(ROOT + rel.image).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((x) => new Uint8Array(x))]);
+		if (rel.sha256 && await sha256(img) !== rel.sha256) throw new Error("The firmware file is damaged. Reload this page and try again.");
+		await verify(m, img, fb(), S.board.id);
+		S.firmware = { manifest: m, image: img, source: `${rel.variant || ""} ${m.version}`.trim(), origin: "release", variant, selection: key };
+		S.build = null;
+	} catch (e) {
+		S.build = { selection: key, error: { text: errorText(e), rec: diag.currentError() } };
+	}
+	redraw();
 }
 
 // Ask the build API for the current selection, wait for it, and take the image like a release's. A radio with a second

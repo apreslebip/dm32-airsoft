@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Après le bip
 // Picking features "a la carte": a set of switches for one radio that respects the dependencies in
 // config/features.mk (data/features.json "needs") and the radio's limits (BOARD_UNSUPPORTED). A selection that equals
 // a prebuilt variant can be flashed right away; any other is a custom build, which the build API makes on request (or
@@ -12,7 +13,12 @@ export class Selection {
 		this.byName = Object.fromEntries(features.map((f) => [f.name, f]));
 		this.variants = variants;
 		this.on = new Set();
-		this.base = "full";
+		this.base = Selection.startVariant(variants);
+	}
+
+	// Après le bip: the variant a radio starts from, "full" unless the site lists only others (one prebuilt build)
+	static startVariant(variants) {
+		return !variants?.length || variants.some((v) => v.id === "full") ? "full" : variants[0].id;
 	}
 
 	// A switch whose needs the radio can't meet isn't offered either (USB_SERIAL_REQUEST without USB_NETWORK): turned

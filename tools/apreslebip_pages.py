@@ -32,6 +32,14 @@ def save(p, d):
 		json.dump(d, f, separators=(",", ":"))
 
 
+def sub1(pattern, repl, text):
+	"""re.sub that must replace exactly once: a page that changed upstream stops the build instead of shipping wrong"""
+	out, n = re.subn(pattern, repl, text, count=1, flags=re.S)
+	if n != 1:
+		raise SystemExit("no match in the install page for: %s" % pattern[:60])
+	return out
+
+
 def main():
 	ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 	ap.add_argument("--site", default="build/site")
@@ -81,6 +89,24 @@ def main():
 	h = re.sub(r'<details class="lang-switch">.*?</details>', "", h, flags=re.S)
 	h = h.replace('<main id="main">', '<main id="main">\n<p class="wrap small">%s is based on <a href="%s">RadioFoundry</a> '
 		'(MIT license), not an official RadioFoundry release. Source: <a href="%s">%s</a>.</p>' % (NAME, UPSTREAM, REPO, REPO[8:]), 1)
+	# This page reports nothing and has no team on call: say so, and send questions to this project's issues
+	issues = REPO + "/issues"
+	h = sub1(r'<h3>If Something Goes Wrong</h3>\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>',
+		'<h3>If Something Goes Wrong</h3>\n\t<p>If a step fails, try it again: that is safe. For a question or a problem, '
+		'<a href="%s" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>' % issues, h)
+	h = sub1(r'(<summary>How can I give feedback\?</summary>)\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>',
+		r'\1\n\t\t<p>Open an issue on <a href="%s" target="_blank" rel="noopener">GitHub</a>. This page sends no report by '
+		'itself.</p>' % issues, h)
+	h = sub1(r'<a class="help-card" href="https://www\.facebook\.com/[^"]*".*?</a>\s*', "", h)
+	h = sub1(r'<details class="wrap flash-log small">.*?</details>',
+		'<p class="wrap small">This page sends nothing anywhere. Your firmware files, backups and radio data stay on '
+		'this computer.</p>', h)
+	h = sub1(r'<p>RadioFoundry is MIT licensed · .*?</p>',
+		'<p>%s, based on <a href="%s">RadioFoundry</a> · MIT license · <a href="%s">Source code</a> · '
+		'<a href="https://radiofoundry.org/docs/">RadioFoundry docs</a></p>' % (NAME, UPSTREAM, REPO), h)
+	h = h.replace('href="../docs/', 'href="https://radiofoundry.org/docs/')
+	if "facebook.com" in h:
+		raise SystemExit("a Facebook link is left in the page")
 	with open(page, "w") as f:
 		f.write(h)
 	with open(os.path.join(a.out, "index.html"), "w") as f:
