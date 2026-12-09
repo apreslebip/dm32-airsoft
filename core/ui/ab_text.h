@@ -34,11 +34,13 @@ typedef struct {
 } ab_tone_t;
 extern const ab_tone_t ab_tones[];
 extern const uint8_t ab_ntones;
-extern const ab_font_t ab_font_r14, ab_font_b14, ab_font_b40, ab_font_r868;
+extern const ab_font_t ab_font_r14, ab_font_b14, ab_font_b40, ab_font_r868, ab_font_r16, ab_font_b12, ab_font_r992;
 
 // The baseline of a line box (top, line height) as CSS puts it, 1/128 px, and the one Chrome paints text on
 int32_t ab_baseline_raw(const ab_font_t *f, int32_t top, int32_t lh);
 int32_t ab_baseline(const ab_font_t *f, int32_t top, int32_t lh);
+// The same for a line whose baseline sits above px below its top (a line box of several fonts, line_box())
+int32_t ab_baseline_at(int32_t top, int32_t above);
 // Width of s with letter spacing ls (1/128 px each character), 1/128 px
 int32_t ab_text_width(const ab_font_t *f, const char *s, int32_t ls);
 // Draws s with its pen at x and its baseline at base (1/128 px), returns the pen after it
@@ -50,10 +52,18 @@ static inline int32_t ab_text_box(const ab_font_t *f, int32_t x, int32_t top, in
 	return ab_text(f, x, ab_baseline(f, top, lh), s, fg, ls);
 }
 
-// Boxes as Chrome paints them: edges snapped to the nearest whole pixel, relative to the container (block boxes) or
-// where they are (inline boxes: origin 0, 0)
-void ab_snap_origin(int32_t x, int32_t y);
-void ab_snap_get(int32_t *x, int32_t *y);
+// Boxes as Chrome paints them: edges snapped to the nearest whole pixel where they are on the screen
+// Half of extra (1/128 px) as Chrome centers a box in it: to its nearest layout unit (1/64 px), halves up. Every
+// centering goes through it: a half truncated instead lands a box or a line a pixel off
+int32_t ab_center(int32_t extra);
 void ab_fill(int32_t x, int32_t y, int32_t w, int32_t h, color_t c);
 // A filled rounded box with a border (bw px, 0 none) and corner radius r px: CSS border-radius on a small box
 void ab_box(int32_t x, int32_t y, int32_t w, int32_t h, int r, int bw, color_t border, color_t fill, bool filled);
+// The same with only some corners rounded (border-radius: 3px 3px 0 0)
+#define AB_TL		1u
+#define AB_TR		2u
+#define AB_BL		4u
+#define AB_BR		8u
+#define AB_CORNERS	15u
+void ab_box_c(int32_t x, int32_t y, int32_t w, int32_t h, int r, int bw, color_t border, color_t fill, bool filled,
+	      uint8_t corners);

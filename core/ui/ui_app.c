@@ -1342,10 +1342,14 @@ bool ui_home_key(const input_event_t *ev)
 // Après le bip: Home as the web simulator draws it (ab_home.c); the radio's own call screens and banners stay theirs
 void ui_home_draw(void)
 {
-	// Until the simulator's transmit and receive screens are ported: the radio's own call screen while PTT is held and
-	// while a DMR call comes in, so what goes out and who talks is always shown
-	if (view->state == RS_TX || view->state == RS_TX_DENIED ||
-	    (view->state == RS_RX && view->ch.mode == RADIO_MODE_DMR)) {
+	// the simulator's transmit and receive screens while PTT is held or a DMR call comes in
+	static ab_call_t c;
+	if (ab_call_from_view(view, &ui_st, &c)) {
+		ab_call_draw(&c);
+		return;
+	}
+	// a refused PTT: the radio's own screen says why, until ours does
+	if (view->state == RS_TX_DENIED) {
 		ui_draw_home(view, &ui_st);
 		return;
 	}

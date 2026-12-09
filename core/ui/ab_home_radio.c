@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include "ab_call.h"
 #include "ab_home_radio.h"
 
 static void copy(char *d, size_t n, const char *s)
@@ -123,4 +124,86 @@ void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m)
 		copy(m->bar_right_key, sizeof m->bar_right_key, "P2");
 		copy(m->bar_right, sizeof m->bar_right, "Menu");
 	}
+}
+
+// Bearing to the 8 points of the compass, French initials (O for west)
+static const char *compass(uint16_t deg)
+{
+	static const char *const pts[8] = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
+	return pts[((deg + 22u) % 360u) / 45u];
+}
+
+static uint32_t rx_src, rx_since;	// the call on the receive screen, and when it came up
+
+bool ab_call_from_view(const radio_view_t *v, const ui_state_t *s, ab_call_t *c)
+{
+	if (v->state != RS_RX)
+		rx_src = 0;		// the next call, even from the same caller, starts its own time
+	memset(c, 0, sizeof *c);
+	c->card = 'A';
+#if CONFIG_DUAL_WATCH
+	if (s->dual.on && s->dual.sel)
+		c->card = 'B';
+#else
+	(void)s;
+#endif
+	copy(c->list, sizeof c->list, v->vfo ? "VFO" : v->zone_name);
+	if (v->state == RS_TX) {
+		// emission(): who PTT talks to, the channel's frequency and power, the time-out
+		ab_chan_card_t m;
+		card_main(v, &m, AB_CARD_A);
+		c->seconds = (uint16_t)(v->tx_elapsed_ms / 1000u);
+		copy(c->big, sizeof c->big, m.big);
+#if CONFIG_DMR
+		c->arrow = v->ch.mode == RADIO_MODE_DMR;
+#endif
+		copy(c->to_em, sizeof c->to_em, m.to_em);
+		copy(c->to, sizeof c->to, m.to);
+		copy(c->tag1, sizeof c->tag1, m.freq);
+		copy(c->tag1_sub, sizeof c->tag1_sub, m.freq_sub);
+		copy(c->tag2, sizeof c->tag2, m.tag2);
+		copy(c->meter, sizeof c->meter, "Micro");
+		if (v->tot_s > 0)
+			snprintf(c->tot, sizeof c->tot, "sur %u:%02u", v->tot_s / 60u, v->tot_s % 60u);
+		copy(c->key1, sizeof c->key1, "PTT");
+		copy(c->act1, sizeof c->act1, "Relâcher pour arrêter");
+		return true;
+	}
+#if CONFIG_DMR
+	if (v->state == RS_RX && v->ch.mode == RADIO_MODE_DMR && v->dmr.call.src != 0) {
+		// reception(): who talks, how far, to whom, the signal
+		const radio_dmr_call_t *k = &v->dmr.call;
+		c->rx = true;
+		// the call's own duration is set when it ends: the time since this screen saw it start
+		if (k->src != rx_src) {
+			rx_src = k->src;
+			rx_since = s->now_ms;
+		}
+		c->seconds = (uint16_t)((s->now_ms - rx_since) / 1000u);
+		if (k->src_name[0])
+			copy(c->big, sizeof c->big, k->src_name);
+		else
+			snprintf(c->big, sizeof c->big, "ID %lu", (unsigned long)k->src);
+		upper(c->big);
+		c->arrow = true;
+		c->tags_first = true;
+#if CONFIG_DMR_GPS
+		if (k->gps_valid && k->gps_range)
+			snprintf(c->tag1, sizeof c->tag1, "%lu m %s", (unsigned long)k->gps_dist_m, compass(k->gps_bearing));
+#endif
+		copy(c->to_em, sizeof c->to_em, "parle à");
+		if (!k->group)
+			copy(c->to, sizeof c->to, " vous seul");
+		else if (k->dst_name[0])
+			snprintf(c->to, sizeof c->to, " %s", k->dst_name);
+		else
+			snprintf(c->to, sizeof c->to, " TG %lu", (unsigned long)k->dst);
+		copy(c->meter, sizeof c->meter, "Signal");
+		c->lit = meter(v->dmr.rssi_dbm);
+		copy(c->key1, sizeof c->key1, "PTT");
+		copy(c->act1, sizeof c->act1, "Répondre");
+		return true;
+	}
+#endif
+	return false;
 }

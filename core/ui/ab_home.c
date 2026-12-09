@@ -20,18 +20,14 @@
 
 // A line box: its height and where the baseline sits in it, for a strut (the block's font and line height) and an
 // optional inline run in another font and line height (CSS 2 10.8: half-leading above and below each)
-typedef struct {
-	int32_t h, base;
-} line_t;
-
-static void lb_above_below(const ab_font_t *f, int32_t lh, int32_t *above, int32_t *below)
+void lb_above_below(const ab_font_t *f, int32_t lh, int32_t *above, int32_t *below)
 {
 	int32_t half = (lh - AB_U(f->asc) - AB_U(f->desc)) / 2;
 	*above = AB_U(f->asc) + half;
 	*below = lh - *above;
 }
 
-static line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2)
+line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2)
 {
 	int32_t a, b;
 	lb_above_below(f, lh, &a, &b);
@@ -48,21 +44,18 @@ static line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int3
 
 // .lt: the card's letter, w x w with a 1 px border and radius 2, its text centered, its baseline on base
 // raw: the line's baseline as laid out (the box sits on it), text: the one its text is painted on
-static void letter(int32_t x, int32_t raw, int32_t text, int32_t w, int32_t lh, char c, color_t col, bool filled)
+void ab_letter(int32_t x, int32_t raw, int32_t text, int32_t w, int32_t lh, char c, color_t col, bool filled)
 {
 	const ab_font_t *f = &ab_font_b14;
-	int32_t a, b, ox, oy;
+	int32_t a, b;
 	lb_above_below(f, lh, &a, &b);
 	int32_t top = raw - P(1) - a;		// the letter's baseline: its border, then its own line box
-	ab_snap_get(&ox, &oy);
-	ab_snap_origin(0, 0);			// an inline box: snapped where it is
 	ab_box(x, top, w, w, 2, 1, col, col, filled);
-	ab_snap_origin(ox, oy);
 	char s[2] = { c, 0 };
-	ab_text(f, x + P(1) + (w - P(2) - (int32_t)(f->adv / 32)) / 2, text, s, filled ? AB_BFG : col, 0);
+	ab_text(f, x + P(1) + ab_center(w - P(2) - (int32_t)(f->adv / 32)), text, s, filled ? AB_BFG : col, 0);
 }
 
-static color_t card_color(ab_card_kind_t k)
+color_t ab_card_color(ab_card_kind_t k)
 {
 	return k == AB_CARD_A ? AB_BLUE : k == AB_CARD_B ? AB_AMBER : k == AB_CARD_SCAN ? AB_VIOLET : AB_GREEN;
 }
@@ -78,7 +71,7 @@ static void header(int32_t top, ab_card_kind_t k, bool on, const char *name, con
 {
 	const ab_font_t *f = &ab_font_r14;
 	int32_t base = ab_baseline(f, top, LH14);
-	letter(IN_X, ab_baseline_raw(f, top, LH14), base, P(16), P(14), card_letter(k), card_color(k), on);
+	ab_letter(IN_X, ab_baseline_raw(f, top, LH14), base, P(16), P(14), card_letter(k), ab_card_color(k), on);
 	ab_text(f, IN_X + P(16) + P(4), base, name, AB_SUB, 0);		// .lt { margin-right: 4px }
 	ab_text(f, IN_X + IN_W - ab_text_width(f, right, 0), base, right, AB_SUB, 0);
 }
@@ -120,7 +113,7 @@ static void stack_place(const ab_stack_t *s, int32_t card_y, int32_t card_h, boo
 {
 	int32_t extra = card_h - stack_h(s), y = card_y + P(1) + P(4);
 	if (!spread || s->n < 2)
-		y += extra / 2;
+		y += ab_center(extra);
 	for (int i = 0; i < s->n; i++) {
 		y += s->mt[i];
 		top[i] = y;
@@ -156,24 +149,24 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 	int32_t top[6];
 	chan_stack(c, &s);
 	stack_place(&s, y, h, c->expanded, top);
-	ab_snap_origin(0, 0);
-	ab_box(CARD_X, y, CARD_W, h, 3, 1, c->expanded ? card_color(c->kind) : AB_LN, AB_SUR, true);
-	ab_snap_origin(CARD_X, y);
+	ab_box(CARD_X, y, CARD_W, h, 3, 1, c->expanded ? ab_card_color(c->kind) : AB_LN, AB_SUR, true);
 	header(top[0], c->kind, c->expanded, c->list, c->state);
 	if (c->expanded) {
 		// .big { margin-left: -1px; letter-spacing: -1px }
+		gfx_clip(5, 0, 210, 310);	// a name longer than the line stops at the card's border
 		ab_text_box(&ab_font_b40, IN_X - P(1), top[1], P(42), c->big, AB_TX, -P(1));
+		gfx_clip_off();
 		int32_t base = ab_baseline(&ab_font_r14, top[2], LH14);
 		int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);
 		ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
 		line_t tl = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r868 : NULL, P(19));
-		base = (int32_t)((top[3] + 64) >> 7) * 128 + (tl.base & ~127);
+		base = ab_baseline_at(top[3], tl.base);
 		x = freq(IN_X, base, c->freq, c->freq_sub, AB_TX);
 		ab_text(&ab_font_r14, x + P(12), base, c->tag2, AB_TX, 0);		// .tags { gap: 12px }
 		smeter(top[4], c->smeter);
 	} else {
 		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r868 : NULL, 1333);
-		int32_t base = (int32_t)((top[1] + 64) >> 7) * 128 + (ll.base & ~127);
+		int32_t base = ab_baseline_at(top[1], ll.base);
 		freq(IN_X, base, c->line, c->freq_sub, AB_TX);
 		smeter(top[2], c->smeter);
 	}
@@ -196,9 +189,7 @@ static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
 	int32_t top[6];
 	team_stack(m, &s);
 	stack_place(&s, y, h, false, top);
-	ab_snap_origin(0, 0);
 	ab_box(CARD_X, y, CARD_W, h, 3, 1, AB_LN, AB_SUR, true);
-	ab_snap_origin(CARD_X, y);
 	header(top[0], AB_CARD_TEAM, false, "Equipe", m->team_note);
 	const ab_font_t *f = &ab_font_r14;
 	for (int i = 0; i < m->team_n && i + 1 < s.n; i++) {
@@ -213,17 +204,16 @@ static void bar_draw(const ab_home_t *m)
 {
 	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b14;
 	int32_t y = SCR_H - BAR_H;
-	ab_snap_origin(0, 0);
 	ab_fill(0, y, P(220), BAR_H, AB_BG);
 	ab_fill(0, y, P(220), P(1), AB_LN);
-	int32_t top = y + P(1) + (BAR_H - P(1) - LH14) / 2;
+	int32_t top = y + P(1) + ab_center(BAR_H - P(1) - LH14);
 	int32_t base = ab_baseline(f, top, LH14), base_raw = ab_baseline_raw(f, top, LH14);
 	int32_t x = ab_text(fb, P(5), base, m->bar_left_key, AB_TX, 0) + P(3);	// .bb b { margin-right: 3px }
 	x = ab_text(f, x, base, m->bar_left, AB_SUB, 0);
 	if (m->bar_left_card) {
 		x = ab_text(f, x, base, " ", AB_SUB, 0);
 		ab_card_kind_t k = m->bar_left_card == 'B' ? AB_CARD_B : m->bar_left_card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
-		letter(x + P(3), base_raw, base, P(15), P(13), m->bar_left_card, card_color(k), true);	// .bb .lt { margin: 0 5px 0 3px }
+		ab_letter(x + P(3), base_raw, base, P(15), P(13), m->bar_left_card, ab_card_color(k), true);	// .bb .lt { margin: 0 5px 0 3px }
 	}
 	int32_t w = ab_text_width(f, m->bar_right, 0) + P(3) + ab_text_width(fb, m->bar_right_key, 0);
 	x = ab_text(f, P(215) - w, base, m->bar_right, AB_SUB, 0);

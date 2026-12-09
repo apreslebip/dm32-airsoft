@@ -77,6 +77,8 @@ static int slot(uint32_t cp)
 	return -1;
 }
 
+int32_t ab_baseline_at(int32_t top, int32_t above);
+
 // The baseline of a line box, from the font's whole-pixel metrics (Chrome rounds them); ab_text paints it on the
 // pixel row it falls in (measured against the simulator's screenshots)
 int32_t ab_baseline_raw(const ab_font_t *f, int32_t top, int32_t lh)
@@ -84,11 +86,17 @@ int32_t ab_baseline_raw(const ab_font_t *f, int32_t top, int32_t lh)
 	return top + (lh - AB_U(f->asc) - AB_U(f->desc)) / 2 + AB_U(f->asc);
 }
 
-// Where Chrome paints a line's text: the line's top on its nearest pixel, then the baseline's offset in the line cut to
-// a whole pixel (measured against the simulator's screenshots)
+// Where Chrome paints a line's text: the line's top on its nearest pixel where it is on the screen (text, unlike
+// boxes, is not snapped through its parents), then the baseline's offset in the line cut to a whole pixel (measured
+// against the simulator's screenshots)
 int32_t ab_baseline(const ab_font_t *f, int32_t top, int32_t lh)
 {
-	return (int32_t)snap(top) * 128 + ((ab_baseline_raw(f, top, lh) - top) & ~127);
+	return ab_baseline_at(top, ab_baseline_raw(f, top, lh) - top);
+}
+
+int32_t ab_baseline_at(int32_t top, int32_t above)
+{
+	return (int32_t)snap(top) * 128 + (above & ~127);
 }
 
 // A run's width as the layout takes it: its glyph advances added up, rounded up to Chrome's layout unit (1/64 px,
@@ -147,24 +155,15 @@ int32_t ab_text(const ab_font_t *f, int32_t x0, int32_t base, const char *s, col
 	return x0 + run_width(w);
 }
 
-// The block boxes snap from (ab_snap_origin): a box's edges are rounded relative to its container's own rounded
-// corner, as Chrome rounds a block's offset in its parent. Inline boxes (ab_snap_origin(0, 0)) snap where they are
-static int32_t org_x, org_y;
+// Every box and line is snapped where it is on the screen: with the positions worked out as Chrome works them out
+// (ab_center), its rounding to the nearest pixel lands everything where the browser paints it
+static int snap_x(int32_t v) { return snap(v); }
+static int snap_y(int32_t v) { return snap(v); }
 
-void ab_snap_origin(int32_t x, int32_t y)
+int32_t ab_center(int32_t extra)
 {
-	org_x = x;
-	org_y = y;
+	return (extra + 2) / 4 * 2;
 }
-
-void ab_snap_get(int32_t *x, int32_t *y)
-{
-	*x = org_x;
-	*y = org_y;
-}
-
-static int snap_x(int32_t v) { return snap(org_x) + snap(v - org_x); }
-static int snap_y(int32_t v) { return snap(org_y) + snap(v - org_y); }
 
 void ab_fill(int32_t x, int32_t y, int32_t w, int32_t h, color_t c)
 {
@@ -195,6 +194,12 @@ static unsigned rr_cover(int px, int py, int x0, int y0, int x1, int y1, int r)
 
 void ab_box(int32_t x, int32_t y, int32_t w, int32_t h, int r, int bw, color_t border, color_t fill, bool filled)
 {
+	ab_box_c(x, y, w, h, r, bw, border, fill, filled, AB_CORNERS);
+}
+
+void ab_box_c(int32_t x, int32_t y, int32_t w, int32_t h, int r, int bw, color_t border, color_t fill, bool filled,
+	      uint8_t corners)
+{
 	int x0 = snap_x(x), y0 = snap_y(y), x1 = snap_x(x + w), y1 = snap_y(y + h);
 	if (x1 <= x0 || y1 <= y0)
 		return;
@@ -211,9 +216,11 @@ void ab_box(int32_t x, int32_t y, int32_t w, int32_t h, int r, int bw, color_t b
 			continue;
 		}
 		for (int px = x0; px < x1; px++) {
-			bool corner = (px < x0 + r || px >= x1 - r) && corner_row;
+			bool left = px < x0 + r, top = py < y0 + r;
+			uint8_t which = top ? (left ? AB_TL : AB_TR) : (left ? AB_BL : AB_BR);
+			bool corner = (left || px >= x1 - r) && corner_row && (corners & which);
 			if (!corner) {
-				bool edge = py < y0 + bw || py >= y1 - bw;
+				bool edge = py < y0 + bw || py >= y1 - bw || px < x0 + bw || px >= x1 - bw;
 				if (edge && bw > 0)
 					gfx_pixel(px, py, border);
 				else if (filled)

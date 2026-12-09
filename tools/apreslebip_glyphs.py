@@ -12,6 +12,7 @@ the baseline, width, height, and rows of 4-bit coverage (high nibble left). Need
 """
 import argparse
 import json
+import math
 import os
 import struct
 import subprocess
@@ -33,6 +34,9 @@ FONTS = [
 	("b14", 14.0, 700),
 	("b40", 40.0, 700),
 	("r868", 8.68, 400),
+	("r16", 16.0, 400),
+	("b12", 12.0, 700),
+	("r992", 9.92, 400),
 ]
 PHASES = 4
 
@@ -40,7 +44,7 @@ PHASES = 4
 # luminance, so a glyph taken white on black is mapped through its color's curve (16 levels in, 16 out)
 TONES = [
 	("F0F3F6", "111418"), ("9AA3AE", "111418"), ("5A616B", "111418"), ("08121F", "4DA3FF"), ("4DA3FF", "111418"),
-	("45D6A0", "111418"), ("F5C542", "111418"), ("E5484D", "111418"), ("B59CFF", "111418"),
+	("45D6A0", "111418"), ("F5C542", "111418"), ("E5484D", "111418"), ("B59CFF", "111418"), ("FFFFFF", "E5484D"),
 ]
 TONE_TEXT = "".join(chr(c) for c in range(0x21, 0x7F))
 
@@ -111,10 +115,12 @@ def page(fonts, cols):
 				x0, y0 = col * cw, y + row * ch
 				# the pen, inside the cell: a whole pixel plus the phase
 				pen_x = x0 + int(size * 0.5 + 1) + ph / phases
-				# line-height 1: the content box is (ASC + DESC) * size high, so the baseline is centered as CSS does.
-				# The box is placed so the baseline falls on a whole pixel
+				# line-height 1: Chrome centers the content box of the font's whole-pixel ascent and descent in it and
+				# paints the baseline on its top's pixel plus that offset cut to a whole pixel (ab_baseline); the box's
+				# top is a whole pixel, so the baseline falls exactly on base
 				base = y0 + int(size * 1.2 + 2)
-				top = base - ((size - (ASC + DESC) * size) / 2 + ASC * size)
+				asc_i, desc_i = round(ASC * size), round(DESC * size)
+				top = base - math.floor((size - asc_i - desc_i) / 2 + asc_i)
 				esc = c.replace("&", "&amp;").replace("<", "&lt;")
 				parts.append('<div style="left:%.4fpx;top:%.4fpx;font-size:%.4fpx;font-weight:%d">%s</div>' %
 					     (pen_x, top, size, weight, esc))

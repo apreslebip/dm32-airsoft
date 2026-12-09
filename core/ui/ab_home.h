@@ -64,3 +64,13 @@ typedef struct {
 } ab_home_t;
 
 void ab_home_draw(const ab_home_t *m);
+
+// Shared with the other screens drawn the simulator's way (ab_call.c)
+#include "ab_text.h"
+typedef struct {
+	int32_t h, base;	// a line box's height and where its baseline sits in it, 1/128 px
+} line_t;
+void lb_above_below(const ab_font_t *f, int32_t lh, int32_t *above, int32_t *below);
+line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2);
+void ab_letter(int32_t x, int32_t raw, int32_t text, int32_t w, int32_t lh, char c, color_t col, bool filled);
+color_t ab_card_color(ab_card_kind_t k);
