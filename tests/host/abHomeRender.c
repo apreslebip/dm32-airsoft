@@ -102,10 +102,19 @@ static void scene_rx(ab_call_t *c)
 	set(c->act2, "Paul seul");
 }
 
+// rx with a name longer than the line: cut with an ellipsis
+static void scene_rx_long(ab_call_t *c)
+{
+	scene_rx(c);
+	set(c->big, "Q1ABC JOE");
+	set(c->act2, "Q1ABC Joe seul");
+}
+
 int main(int argc, char **argv)
 {
-	if (argc != 3 || (strcmp(argv[1], "home") != 0 && strcmp(argv[1], "tx") != 0 && strcmp(argv[1], "rx") != 0)) {
-		fprintf(stderr, "usage: abHomeRender home|tx|rx OUT.ppm\n");
+	if (argc != 3 || (strcmp(argv[1], "home") != 0 && strcmp(argv[1], "tx") != 0 && strcmp(argv[1], "rx") != 0 &&
+			  strcmp(argv[1], "rx_long") != 0)) {
+		fprintf(stderr, "usage: abHomeRender home|tx|rx|rx_long OUT.ppm\n");
 		return 2;
 	}
 	if (!gfx_init(&disp)) {
@@ -120,6 +129,8 @@ int main(int argc, char **argv)
 		ab_call_t c;
 		if (strcmp(argv[1], "tx") == 0)
 			scene_tx(&c);
+		else if (strcmp(argv[1], "rx_long") == 0)
+			scene_rx_long(&c);
 		else
 			scene_rx(&c);
 		ab_call_draw(&c);

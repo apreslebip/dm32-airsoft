@@ -28,6 +28,7 @@ SCENES = [
 	("home", {}),
 	("tx", {"v": "emission", "tx": 1, "txT": "T-5000"}),
 	("rx", {"rx": {"on": "A", "who": "Paul", "to": "Golf", "role": "CHEF", "dist": "120 m NE", "t": "T-3000"}}),
+	("rx_long", {"rx": {"on": "A", "who": "Q1ABC Joe", "to": "Golf", "role": "CHEF", "dist": "120 m NE", "t": "T-3000"}}),
 ]
 
 

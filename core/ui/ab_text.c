@@ -246,3 +246,33 @@ void ab_box_c(int32_t x, int32_t y, int32_t w, int32_t h, int r, int bw, color_t
 		}
 	}
 }
+
+int32_t ab_text_fit(const ab_font_t *f, int32_t x, int32_t base, const char *s, color_t fg, int32_t ls, int32_t right)
+{
+	if (x + ab_text_width(f, s, ls) <= right)
+		return ab_text(f, x, base, s, fg, ls);
+	// text-overflow: ellipsis: as many characters as leave room for the ellipsis, then the ellipsis
+	int32_t room = right - x - ab_text_width(f, "…", ls);
+	char buf[64];
+	size_t n = 0, keep = 0;
+	int32_t w = 0;
+	while (s[n] != '\0' && n + 4 < sizeof buf) {
+		int k;
+		(void)utf8(s + n, &k);
+		int32_t cw = (int32_t)f->adv / 32 + ls;
+		if (w + cw > room)
+			break;
+		w += cw;
+		n += (size_t)k;
+		keep = n;
+	}
+	memcpy(buf, s, keep);
+	memcpy(buf + keep, "…", 4);	// three bytes and the terminator
+	return ab_text(f, x, base, buf, fg, ls);
+}
+
+void ab_clip(int32_t x, int32_t y, int32_t w, int32_t h)
+{
+	int x0 = snap(x), y0 = snap(y);
+	gfx_clip(x0, y0, snap(x + w) - x0, snap(y + h) - y0);
+}

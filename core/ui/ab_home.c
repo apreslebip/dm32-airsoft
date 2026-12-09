@@ -153,8 +153,10 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 	header(top[0], c->kind, c->expanded, c->list, c->state);
 	if (c->expanded) {
 		// .big { margin-left: -1px; letter-spacing: -1px }
-		gfx_clip(5, 0, 210, 310);	// a name longer than the line stops at the card's border
-		ab_text_box(&ab_font_b40, IN_X - P(1), top[1], P(42), c->big, AB_TX, -P(1));
+		// .big { margin: 0 6px 0 -1px; letter-spacing: -1px; text-overflow: ellipsis }
+		ab_clip(IN_X - P(1), top[1], IN_W + P(1) - P(6), P(42));
+		ab_text_fit(&ab_font_b40, IN_X - P(1), ab_baseline(&ab_font_b40, top[1], P(42)), c->big, AB_TX, -P(1),
+			    IN_X + IN_W - P(6));
 		gfx_clip_off();
 		int32_t base = ab_baseline(&ab_font_r14, top[2], LH14);
 		int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);

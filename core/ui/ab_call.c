@@ -21,10 +21,12 @@ static void bar(const ab_call_t *c)
 	ab_fill(0, y, P(220), P(1), AB_LN);
 	int32_t top = y + P(1) + ab_center(P(24) - P(1) - LH14), base = ab_baseline(f, top, LH14);
 	int32_t x = ab_text(fb, P(5), base, c->key1, AB_TX, 0) + P(3);		// .bb b { margin-right: 3px }
-	ab_text(f, x, base, c->act1, AB_SUB, 0);
-	if (c->key2[0]) {		// a second group: space-between puts it against the right edge
+	x = ab_text(f, x, base, c->act1, AB_SUB, 0);
+	if (c->key2[0]) {
+		// a second group: space-between puts it against the right edge, or right after the first when they don't
+		// both fit (no space left to share: they pack from the start and the second runs past the edge)
 		int32_t w = ab_text_width(fb, c->key2, 0) + P(3) + ab_text_width(f, c->act2, 0);
-		x = ab_text(fb, P(215) - w, base, c->key2, AB_TX, 0) + P(3);
+		x = ab_text(fb, P(215) - w > x ? P(215) - w : x, base, c->key2, AB_TX, 0) + P(3);
 		ab_text(f, x, base, c->act2, AB_SUB, 0);
 	}
 }
@@ -110,18 +112,25 @@ void ab_call_draw(const ab_call_t *c)
 	int32_t bb = ab_baseline(fbig, idg, P(42));
 	// .big .ar { top: -.09em }: the arrow 3.6 px up
 	int32_t ab = ab_baseline(fbig, idg - AB_PX(3.6), P(42));
-	int32_t x = IN_X - P(1);		// .big { margin-left: -1px; letter-spacing: -1px }
-	gfx_clip(5, 0, 210, 286);		// a name longer than the line stops at the card's border
+	// .big { margin: 0 6px 0 -1px; letter-spacing: -1px; text-overflow: ellipsis }: the line, arrow included, ends
+	// with an ellipsis where it would pass the right margin
+	int32_t x = IN_X - P(1), right = IN_X + IN_W - P(6);
 	char s[AB_TEXT_MAX + 2];
+	ab_clip(x, idg, right - x, P(42));
 	if (c->arrow && !c->rx) {
 		x = ab_text(fbig, x, ab, "→", AB_TX, -P(1));
 		snprintf(s, sizeof s, " %s", c->big);
-		ab_text(fbig, x, bb, s, AB_TX, -P(1));
+		ab_text_fit(fbig, x, bb, s, AB_TX, -P(1), right);
 	} else {
 		snprintf(s, sizeof s, c->arrow ? "%s " : "%s", c->big);
-		x = ab_text(fbig, x, bb, s, AB_TX, -P(1));
-		if (c->arrow)
-			ab_text(fbig, x, ab, "→", AB_TX, -P(1));
+		int32_t arrow = c->arrow ? ab_text_width(fbig, "→", -P(1)) : 0;
+		if (x + ab_text_width(fbig, s, -P(1)) + arrow <= right) {
+			x = ab_text(fbig, x, bb, s, AB_TX, -P(1));
+			if (c->arrow)
+				ab_text(fbig, x, ab, "→", AB_TX, -P(1));
+		} else {
+			ab_text_fit(fbig, x, bb, s, AB_TX, -P(1), right);
+		}
 	}
 	gfx_clip_off();
 	int32_t y2 = idg + P(42) + P(4);

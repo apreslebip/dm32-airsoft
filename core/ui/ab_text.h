@@ -45,6 +45,10 @@ int32_t ab_baseline_at(int32_t top, int32_t above);
 int32_t ab_text_width(const ab_font_t *f, const char *s, int32_t ls);
 // Draws s with its pen at x and its baseline at base (1/128 px), returns the pen after it
 int32_t ab_text(const ab_font_t *f, int32_t x, int32_t base, const char *s, color_t fg, int32_t ls);
+// The same cut with an ellipsis where it would pass right (CSS text-overflow: ellipsis)
+int32_t ab_text_fit(const ab_font_t *f, int32_t x, int32_t base, const char *s, color_t fg, int32_t ls, int32_t right);
+// overflow: hidden on a box: nothing drawn outside it until gfx_clip_off()
+void ab_clip(int32_t x, int32_t y, int32_t w, int32_t h);
 // One line box: s at x in a box from top, lh high
 static inline int32_t ab_text_box(const ab_font_t *f, int32_t x, int32_t top, int32_t lh, const char *s, color_t fg,
 				  int32_t ls)
