@@ -144,9 +144,13 @@ static bool key(const input_event_t *ev)
 	if ((ev->action == ACT_SELECT || ev->action == ACT_NAV_LEFT) && ev->gesture == GESTURE_PRESS) {
 		const char *t = label();
 		if (strcmp(t, "Canal") == 0)
-			ui_push(SCR_ZONE, ui_view()->zone_index);
-		else if (strcmp(t, "A qui") == 0)
-			ui_push(SCR_PICKER, 0);
+			ui_push(SCR_AB_PICKER, 0);
+		else if (strcmp(t, "Puiss.") == 0)
+			radio_req_power(1);
+		else if (strcmp(t, "A qui") == 0 || strcmp(t, "Interv.") == 0)
+			ui_push(SCR_AB_AQUI, 0);
+		else if (strcmp(t, "Nom") == 0)
+			ui_push(SCR_AB_NOM, 0);
 		else
 			ui_toast("Molette pour changer");
 		return true;
