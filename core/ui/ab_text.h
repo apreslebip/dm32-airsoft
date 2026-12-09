@@ -34,8 +34,8 @@ typedef struct {
 } ab_tone_t;
 extern const ab_tone_t ab_tones[];
 extern const uint8_t ab_ntones;
-extern const ab_font_t ab_font_r14, ab_font_b14, ab_font_b40, ab_font_r868, ab_font_r16, ab_font_b12, ab_font_r992, ab_font_b13,
-	ab_font_b715;
+// The design system's three text styles (dm32/index.html, « Règles d'écran »): 14 px, 16 px bold, 40 px bold
+extern const ab_font_t ab_font_r14, ab_font_b16, ab_font_b40;
 
 // The baseline of a line box (top, line height) as CSS puts it, 1/128 px, and the one Chrome paints text on
 int32_t ab_baseline_raw(const ab_font_t *f, int32_t top, int32_t lh);

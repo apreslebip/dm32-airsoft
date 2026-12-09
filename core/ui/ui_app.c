@@ -1166,7 +1166,7 @@ static bool ab_home_key(const input_event_t *ev)
 		if (ui_st.unread > 0)
 			ui_push(SCR_MESSAGES, 0);
 		else
-			ui_push(SCR_QUICK, 0);
+			ui_push(SCR_AB_TILES, 0);
 		return true;
 	case ACT_NAV_RIGHT:		// P2
 		ui_push(SCR_HUB, 0);

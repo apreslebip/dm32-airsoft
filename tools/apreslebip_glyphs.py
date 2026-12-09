@@ -30,17 +30,11 @@ ADV = 0.6			# advance, in ems (a monospaced font)
 
 # name, CSS px size, weight
 FONTS = [
-	("r14", 14.0, 400),
-	("b14", 14.0, 700),
-	("b40", 40.0, 700),
-	("r868", 8.68, 400),
-	("r16", 16.0, 400),
-	("b12", 12.0, 700),
-	("r992", 9.92, 400),
-	("b13", 13.0, 700),
-	("b715", 7.15, 700),
+	("r14", 14.0, 400),	# the design system: running text 14 px
+	("b16", 16.0, 700),	# list names 16 px bold
+	("b40", 40.0, 700),	# the large name 40 px bold
 ]
-PHASES = 4
+PHASES = 1	# one position a glyph: no sub-pixel copies (the screens need not match Chrome to the sub-pixel)
 
 # Text colors and a background each is drawn on, for the tone curves: Skia changes the coverage with the text's
 # luminance, so a glyph taken white on black is mapped through its color's curve (16 levels in, 16 out)

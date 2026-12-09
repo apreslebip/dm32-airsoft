@@ -8,7 +8,6 @@
 
 #define P(n)		AB_PX(n)
 #define LH14		2150		// line-height 1.2 at 14 px, as Chrome holds it
-#define LH16		2457		// line-height 1.2 at 16 px (19.1953125)
 #define IN_X		P(11)
 #define IN_W		P(198)
 #define FULL_H		P(286)		// .fullc { height: 286px }: the screen above the bar
@@ -22,21 +21,21 @@ static void bar(const ab_call_t *c)
 // A 16 px line: the dim start, then the rest in the text color
 static void to_line(const ab_call_t *c, int32_t top)
 {
-	int32_t base = ab_baseline(&ab_font_r16, top, LH16);
-	int32_t x = ab_text(&ab_font_r16, IN_X, base, c->to_em, AB_SUB, 0);
-	ab_text(&ab_font_r16, x, base, c->to, AB_TX, 0);
+	int32_t base = ab_baseline(&ab_font_r14, top, LH14);
+	int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);
+	ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
 }
 
 // .idg .tags { height: 21px }: the role in a box (receive), or the frequency and its small digits, then 12 px on
 static void tags_line(const ab_call_t *c, int32_t top)
 {
-	const ab_font_t *f = &ab_font_r16;
-	line_t l = line_box(f, P(19), c->tag1_sub[0] ? &ab_font_r992 : NULL, P(19));
+	const ab_font_t *f = &ab_font_r14;
+	line_t l = line_box(f, P(19), c->tag1_sub[0] ? &ab_font_r14 : NULL, P(19));
 	int32_t base = ab_baseline_at(top, l.base);
 	int32_t x = IN_X;
 	if (c->tag_role[0]) {
 		// .rtag: 1 px border, padding 0 3px, min-width 40px, line-height 15px, 12 px bold, centered in the 21 px line
-		const ab_font_t *fr = &ab_font_b12;
+		const ab_font_t *fr = &ab_font_r14;
 		int32_t w = ab_text_width(fr, c->tag_role, 0) + P(6) + P(2);
 		if (w < P(40))
 			w = P(40);
@@ -48,7 +47,7 @@ static void tags_line(const ab_call_t *c, int32_t top)
 	}
 	x = ab_text(f, x, base, c->tag1, AB_TX, 0);
 	if (c->tag1_sub[0])
-		x = ab_text(&ab_font_r992, x + P(1), base, c->tag1_sub, AB_SUB, 0);	// .fd { margin-left: 1px }
+		x = ab_text(&ab_font_r14, x + P(1), base, c->tag1_sub, AB_SUB, 0);	// .fd { margin-left: 1px }
 	if (c->tag2[0])
 		ab_text(f, x + P(12), base, c->tag2, AB_TX, 0);
 }
@@ -61,11 +60,11 @@ void ab_call_draw(const ab_call_t *c)
 	int32_t band_y = P(5), band_h = P(4) + LH14;
 	ab_box_c(P(4), band_y, P(212), band_h, 3, 0, col, col, true, AB_TL | AB_TR);
 	color_t ink = c->rx ? AB_BFG : RGB565(0xFF, 0xFF, 0xFF);
-	int32_t base = ab_baseline(&ab_font_b14, band_y + P(2), LH14);
+	int32_t base = ab_baseline(&ab_font_r14, band_y + P(2), LH14);
 	char t[8];
 	snprintf(t, sizeof t, "%u:%02u", c->seconds / 60u, c->seconds % 60u);
-	ab_text(&ab_font_b14, P(10), base, c->rx ? "RECEPTION" : "EMISSION", ink, 0);
-	ab_text(&ab_font_b14, P(210) - ab_text_width(&ab_font_b14, t, 0), base, t, ink, 0);
+	ab_text(&ab_font_r14, P(10), base, c->rx ? "RECEPTION" : "EMISSION", ink, 0);
+	ab_text(&ab_font_r14, P(210) - ab_text_width(&ab_font_r14, t, 0), base, t, ink, 0);
 
 	// the card: from the band to the bar, its bottom corners round, padding 4px 6px 8px
 	int32_t card_y = band_y + band_h;
@@ -74,7 +73,7 @@ void ab_call_draw(const ab_call_t *c)
 	const ab_font_t *f = &ab_font_r14;
 	ab_card_kind_t k = c->card == 'B' ? AB_CARD_B : c->card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
 	int32_t hb = ab_baseline(f, hd, LH14);
-	ab_letter(IN_X, ab_baseline_raw(f, hd, LH14), hb, P(16), P(14), c->card, ab_card_color(k), true);
+	ab_letter(IN_X, hd, P(16), P(14), c->card, ab_card_color(k), true);
 	ab_text(f, IN_X + P(20), hb, c->list, AB_SUB, 0);
 
 	// .sig at the bottom: the meter's name, its 16 squares 10 px high (they shrink to share 198 px with 3 px gaps),
@@ -93,7 +92,7 @@ void ab_call_draw(const ab_call_t *c)
 
 	// .idg: the big line, then the "to" line and the tags (their order swapped on receive), 4 px apart, centered in
 	// what the header line and .sig leave (margin: auto 0)
-	int32_t idg_h = P(42) + P(4) + LH16 + P(4) + P(21);
+	int32_t idg_h = P(42) + P(4) + LH14 + P(4) + P(21);
 	int32_t free = sig - (hd + LH14) - idg_h;
 	int32_t idg = hd + LH14 + ab_center(free);
 	const ab_font_t *fbig = &ab_font_b40;
@@ -127,7 +126,7 @@ void ab_call_draw(const ab_call_t *c)
 		to_line(c, y2 + P(21) + P(4));
 	} else {
 		to_line(c, y2);
-		tags_line(c, y2 + LH16 + P(4));
+		tags_line(c, y2 + LH14 + P(4));
 	}
 	bar(c);
 }

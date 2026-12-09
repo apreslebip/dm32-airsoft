@@ -7,7 +7,6 @@
 
 #define P(n)		AB_PX(n)
 #define LH14		2150		// line-height 1.2 at 14 px, as Chrome holds it
-#define LH13		1996		// line-height 1.2 at 13 px (15.59375)
 #define TILE_W		8533		// (220 - 8 - 12) / 3 = 66.6640625 px, Chrome's grid column
 #define TILE_H		P(52)
 // The selected tile: --focus-like fill and the card's color for its frame (.scr .tiles.cmp .tl.sel, color-mix)
@@ -17,13 +16,13 @@
 // badge), then the REGLAGES badge (12 px bold, 1 px border, radius 3, padding 0 4px, line-height 16px)
 static void head(const ab_tiles_t *m)
 {
-	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b12;
+	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_r14;
 	int32_t bw = ab_text_width(fb, "REGLAGES", 0) + P(8) + P(2), bx = P(214) - bw;
 	ab_box(bx, P(6), bw, P(18), 3, 1, AB_LN, AB_BG, false);
 	ab_text(fb, bx + P(5), ab_baseline(fb, P(7), P(16)), "REGLAGES", AB_SUB, 0);
 	int32_t top = P(6) + ab_center(P(18) - LH14), base = ab_baseline(f, top, LH14);
 	ab_card_kind_t k = m->card == 'B' ? AB_CARD_B : AB_CARD_A;
-	ab_letter(P(6), ab_baseline_raw(f, top, LH14), base, P(16), P(14), m->card, ab_card_color(k), true);
+	ab_letter(P(6), top, P(16), P(14), m->card, ab_card_color(k), true);
 	int32_t right = bx - P(6);
 	ab_clip(P(26), 0, right - P(26), P(24));
 	ab_text_fit(f, P(26), base, m->head, AB_SUB, 0, right);
@@ -35,8 +34,8 @@ static void head(const ab_tiles_t *m)
 static int32_t value_w(const ab_tile_t *t)
 {
 	if (!t->vsub[0])
-		return ab_text_width(&ab_font_b14, t->value, 0);
-	return ab_text_width(&ab_font_b13, t->value, -P(1)) + P(1) + ab_text_width(&ab_font_b715, t->vsub, 0);
+		return ab_text_width(&ab_font_r14, t->value, 0);
+	return ab_text_width(&ab_font_r14, t->value, -P(1)) + P(1) + ab_text_width(&ab_font_r14, t->vsub, 0);
 }
 
 // The label's lines: one, or two cut at its space when it is wider than the tile's inside (it wraps in the simulator)
@@ -66,7 +65,7 @@ static void tile(const ab_tile_t *t, int32_t x, int32_t y, bool sel, color_t col
 	char l1[12], l2[12];
 	int32_t in_w = TILE_W - P(2) - P(6);
 	int lines = label_lines(t->label, l1, l2, in_w);
-	int32_t vh = t->vsub[0] ? LH13 : LH14;
+	int32_t vh = t->vsub[0] ? LH14 : LH14;
 	int32_t ch = lines * LH14 + P(3) + vh;
 	int32_t top = y + P(1) + P(3) + ab_center(TILE_H - P(2) - P(6) - ch);
 	for (int i = 0; i < lines; i++) {
@@ -76,11 +75,11 @@ static void tile(const ab_tile_t *t, int32_t x, int32_t y, bool sel, color_t col
 	}
 	int32_t vt = top + lines * LH14 + P(3), vx = x + ab_center(TILE_W - value_w(t));
 	if (t->vsub[0]) {
-		int32_t base = ab_baseline(&ab_font_b13, vt, LH13);
-		vx = ab_text(&ab_font_b13, vx, base, t->value, AB_TX, -P(1));
-		ab_text(&ab_font_b715, vx + P(1), base, t->vsub, AB_SUB, 0);
+		int32_t base = ab_baseline(&ab_font_r14, vt, LH14);
+		vx = ab_text(&ab_font_r14, vx, base, t->value, AB_TX, -P(1));
+		ab_text(&ab_font_r14, vx + P(1), base, t->vsub, AB_SUB, 0);
 	} else {
-		ab_text(&ab_font_b14, vx, ab_baseline(&ab_font_b14, vt, LH14), t->value, AB_TX, 0);
+		ab_text(&ab_font_r14, vx, ab_baseline(&ab_font_r14, vt, LH14), t->value, AB_TX, 0);
 	}
 }
 
@@ -95,7 +94,7 @@ void ab_tiles_draw(const ab_tiles_t *m)
 	int32_t base = ab_baseline(f, P(66), LH14);
 	int32_t x = ab_text(f, P(6), base, m->freq, AB_SUB, 0);
 	if (m->freq_sub[0])
-		ab_text(&ab_font_r868, x + P(1), base, m->freq_sub, AB_SUB, 0);
+		ab_text(&ab_font_r14, x + P(1), base, m->freq_sub, AB_SUB, 0);
 	// .tiles.cmp: three columns, padding 5px 4px 4px, 6 px apart
 	int32_t gy = P(66) + LH14 + P(2) + P(5);
 	for (int i = 0; i < m->n; i++)

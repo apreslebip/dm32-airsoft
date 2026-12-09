@@ -42,17 +42,21 @@ line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2
 	return (line_t){ a + b, a };
 }
 
-// .lt: the card's letter, w x w with a 1 px border and radius 2, its text centered, its baseline on base
-// raw: the line's baseline as laid out (the box sits on it), text: the one its text is painted on
-void ab_letter(int32_t x, int32_t raw, int32_t text, int32_t w, int32_t lh, char c, color_t col, bool filled)
+// .lt: the card's letter, w x w with a 1 px border and radius 2, its text centered, in a 14 px line (line-height 1.2)
+// from line_top. An inline box: the line's top snapped, then its offset in the line rounded (measured on the
+// simulator: 0.4 below the line's top paints on it, 0.9 a pixel lower)
+void ab_letter(int32_t x, int32_t line_top, int32_t w, int32_t lh, char c, color_t col, bool filled)
 {
-	const ab_font_t *f = &ab_font_b14;
-	int32_t a, b;
+	const ab_font_t *f = &ab_font_r14;
+	int32_t a, b, la, lbw;
 	lb_above_below(f, lh, &a, &b);
-	int32_t top = raw - P(1) - a;		// the letter's baseline: its border, then its own line box
+	lb_above_below(f, LH14, &la, &lbw);
+	int32_t off = la - P(1) - a;		// the letter's baseline on the line's: its border, then its own line box
+	int32_t top = ab_baseline_at(line_top, off + P(0.5));
 	ab_box(x, top, w, w, 2, 1, col, col, filled);
 	char s[2] = { c, 0 };
-	ab_text(f, x + P(1) + ab_center(w - P(2) - (int32_t)(f->adv / 32)), text, s, filled ? AB_BFG : col, 0);
+	ab_text(f, x + P(1) + ab_center(w - P(2) - (int32_t)(f->adv / 32)), ab_baseline(f, line_top, LH14), s,
+		filled ? AB_BFG : col, 0);
 }
 
 color_t ab_card_color(ab_card_kind_t k)
@@ -71,7 +75,7 @@ static void header(int32_t top, ab_card_kind_t k, bool on, const char *name, con
 {
 	const ab_font_t *f = &ab_font_r14;
 	int32_t base = ab_baseline(f, top, LH14);
-	ab_letter(IN_X, ab_baseline_raw(f, top, LH14), base, P(16), P(14), card_letter(k), ab_card_color(k), on);
+	ab_letter(IN_X, top, P(16), P(14), card_letter(k), ab_card_color(k), on);
 	ab_text(f, IN_X + P(16) + P(4), base, name, AB_SUB, 0);		// .lt { margin-right: 4px }
 	ab_text(f, IN_X + IN_W - ab_text_width(f, right, 0), base, right, AB_SUB, 0);
 }
@@ -88,7 +92,7 @@ static int32_t freq(int32_t x, int32_t base, const char *main, const char *sub, 
 {
 	x = ab_text(&ab_font_r14, x, base, main, c, 0);
 	if (sub[0])
-		x = ab_text(&ab_font_r868, x + P(1), base, sub, AB_SUB, 0);
+		x = ab_text(&ab_font_r14, x + P(1), base, sub, AB_SUB, 0);
 	return x;
 }
 
@@ -134,10 +138,10 @@ static void chan_stack(const ab_chan_card_t *c, ab_stack_t *s)
 		s->mt[s->n] = P(2);
 		s->h[s->n++] = LH14;				// .to
 		s->mt[s->n] = P(5);				// .tags, its spans' line-height 19px
-		s->h[s->n++] = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r868 : NULL, P(19)).h;
+		s->h[s->n++] = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r14 : NULL, P(19)).h;
 	} else {
 		s->mt[s->n] = P(3);				// .ln2, .fd's line-height 1.2 of its own size
-		s->h[s->n++] = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r868 : NULL, 1333).h;
+		s->h[s->n++] = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, 1333).h;
 	}
 	s->mt[s->n] = P(6);
 	s->h[s->n++] = P(7);					// .sm
@@ -161,13 +165,13 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 		int32_t base = ab_baseline(&ab_font_r14, top[2], LH14);
 		int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);
 		ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
-		line_t tl = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r868 : NULL, P(19));
+		line_t tl = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r14 : NULL, P(19));
 		base = ab_baseline_at(top[3], tl.base);
 		x = freq(IN_X, base, c->freq, c->freq_sub, AB_TX);
 		ab_text(&ab_font_r14, x + P(12), base, c->tag2, AB_TX, 0);		// .tags { gap: 12px }
 		smeter(top[4], c->smeter);
 	} else {
-		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r868 : NULL, 1333);
+		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, 1333);
 		int32_t base = ab_baseline_at(top[1], ll.base);
 		freq(IN_X, base, c->line, c->freq_sub, AB_TX);
 		smeter(top[2], c->smeter);
@@ -205,7 +209,7 @@ static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
 // right-hand key, "words key" (.bb .rk b { margin-left: 3px })
 static int32_t bar_item_w(const ab_bar_item_t *it)
 {
-	int32_t w = ab_text_width(&ab_font_b14, it->key, 0) + P(3) + ab_text_width(&ab_font_r14, it->label, 0);
+	int32_t w = ab_text_width(&ab_font_r14, it->key, 0) + P(3) + ab_text_width(&ab_font_r14, it->label, 0);
 	if (it->card)
 		w += ab_text_width(&ab_font_r14, " ", 0) + P(3) + P(15) + P(5);
 	return w;
@@ -216,12 +220,12 @@ static int32_t bar_item_w(const ab_bar_item_t *it)
 // ends with an ellipsis
 void ab_bar(const ab_bar_item_t *items, int n)
 {
-	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b14;
+	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_r14;
 	int32_t y = SCR_H - BAR_H;
 	ab_fill(0, y, P(220), BAR_H, AB_BG);
 	ab_fill(0, y, P(220), P(1), AB_LN);
 	int32_t top = y + P(1) + ab_center(BAR_H - P(1) - LH14);
-	int32_t base = ab_baseline(f, top, LH14), base_raw = ab_baseline_raw(f, top, LH14);
+	int32_t base = ab_baseline(f, top, LH14);
 	int32_t total = 0, x = P(5), gap = 0;
 	for (int i = 0; i < n; i++)
 		total += bar_item_w(&items[i]);
@@ -248,7 +252,7 @@ void ab_bar(const ab_bar_item_t *items, int n)
 			if (it->card) {
 				k = ab_text(f, k, base, " ", AB_SUB, 0);
 				ab_card_kind_t c = it->card == 'B' ? AB_CARD_B : it->card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
-				ab_letter(k + P(3), base_raw, base, P(15), P(13), it->card, ab_card_color(c), true);
+				ab_letter(k + P(3), top, P(15), P(13), it->card, ab_card_color(c), true);
 			}
 		}
 		if (cut)

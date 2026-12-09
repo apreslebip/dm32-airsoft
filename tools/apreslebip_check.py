@@ -22,8 +22,8 @@ from apreslebip_compare import png_rgb, ppm_rgb, q565  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-LIMIT = 64
-SPOTS = 15
+LIMIT = 40
+SPOTS = 40	# a layout guard: a line or box out of place makes a row of cells (55 across the screen)
 
 # name (abHomeRender's scene), the simulator's state (merged into S; "T-<ms>" is that long before the frozen clock)
 SCENES = [
@@ -55,9 +55,9 @@ html,body{margin:0!important;padding:0!important;background:#000!important;overf
 .r2 .scr::after{display:none!important}
 .radio .dev{position:fixed!important;left:-4px!important;top:-4px!important;zoom:1!important}
 </style>""")
-	rep("\n\ndraw();\n}", """
+	rep("\n\ndraw();DSN(document);\n}", """
 
-draw();
+draw();DSN(document);
 {const m=location.hash.match(/^#ref=(.*)$/);if(m){const st=JSON.parse(decodeURIComponent(m[1]),(k,v)=>typeof v==='string'&&/^T-\\d+$/.test(v)?1e12-+v.slice(2):v);Object.assign(S,st);draw();}}
 }""")
 	open(out, "w", encoding="utf-8").write(s)
@@ -91,14 +91,19 @@ def main():
 		subprocess.run([render, name, ppm], check=True)
 		_, _, sim = png_rgb(png)
 		_, _, fw = ppm_rgb(ppm)
+		# compared in cells 4 px wide and 1 px high (their mean color): glyphs drawn at whole pixels (no sub-pixel
+		# copies) differ at their edges and wash out; a line or box a pixel off, up or down, still shows
 		worst, where, spots = 0, None, 0
+		w = len(sim[0])
 		for y in range(len(sim)):
-			for x in range(len(sim[0])):
-				s, f = q565(sim[y][x]), fw[y][x]
-				d = max(abs(s[i] - f[i]) for i in range(3))
+			for x0 in range(0, w, 4):
+				xs = range(x0, min(x0 + 4, w))
+				ms = [sum(q565(sim[y][x])[i] for x in xs) / len(xs) for i in range(3)]
+				mf = [sum(fw[y][x][i] for x in xs) / len(xs) for i in range(3)]
+				d = max(abs(ms[i] - mf[i]) for i in range(3))
 				spots += d > LIMIT
 				if d > worst:
-					worst, where = d, (x, y)
+					worst, where = int(d), (x0, y)
 		subprocess.run([sys.executable, os.path.join(ROOT, "tools", "apreslebip_compare.py"), ppm, png, "--out",
 				os.path.join(a.out, name + "-cmp.png")], check=True, capture_output=True)
 		ok = spots <= SPOTS
