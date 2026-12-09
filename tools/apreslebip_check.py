@@ -7,8 +7,9 @@
 
 For each scene of SCENES: headless Chrome draws the web simulator (dm32/index.html, the one source of the design) in
 that state at device scale 1, its clock frozen; tests/host/abHomeRender draws the same scene with the firmware's code;
-tools/apreslebip_compare.py compares them. Fails when a pixel differs by more than LIMIT of 255 (a misplaced line or
-box differs by far more; glyph edges by far less). The side-by-side images are kept in --out to look at.
+tools/apreslebip_compare.py compares them. Fails when more than SPOTS pixels differ by more than LIMIT of 255: a
+misplaced line or box makes hundreds; a glyph JetBrains Mono changes with its neighbours (its contextual alternates,
+which glyphs taken one by one don't have) a few. The side-by-side images are kept in --out to look at.
 """
 import argparse
 import os
@@ -22,6 +23,7 @@ from apreslebip_compare import png_rgb, ppm_rgb, q565  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 LIMIT = 64
+SPOTS = 15
 
 # name (abHomeRender's scene), the simulator's state (merged into S; "T-<ms>" is that long before the frozen clock)
 SCENES = [
@@ -29,6 +31,7 @@ SCENES = [
 	("tx", {"v": "emission", "tx": 1, "txT": "T-5000"}),
 	("rx", {"rx": {"on": "A", "who": "Paul", "to": "Golf", "role": "CHEF", "dist": "120 m NE", "t": "T-3000"}}),
 	("rx_long", {"rx": {"on": "A", "who": "Q1ABC Joe", "to": "Golf", "role": "CHEF", "dist": "120 m NE", "t": "T-3000"}}),
+	("tiles", {"v": "tiles", "sel": 1}),
 ]
 
 
@@ -75,7 +78,7 @@ def main():
 			"-I", os.path.join(ROOT, "hal"), "-I", os.path.join(ROOT, "core"), "-DGFX_INDEXED=1",
 			"-DGFX_FB_BYTES=68200u", "-DGFX_MAX_ROWS=320u", "-DCONFIG_FONT_AA=1", "-o", render,
 			os.path.join(ROOT, "tests", "host", "abHomeRender.c")] +
-		       [os.path.join(ui, f) for f in ("ab_home.c", "ab_call.c", "ab_text.c", "ab_font_data.c", "gfx.c",
+		       [os.path.join(ui, f) for f in ("ab_home.c", "ab_call.c", "ab_tiles.c", "ab_text.c", "ab_font_data.c", "gfx.c",
 						      "fonts.c")], check=True)
 	failed = []
 	for name, state in SCENES:
@@ -88,17 +91,19 @@ def main():
 		subprocess.run([render, name, ppm], check=True)
 		_, _, sim = png_rgb(png)
 		_, _, fw = ppm_rgb(ppm)
-		worst, where = 0, None
+		worst, where, spots = 0, None, 0
 		for y in range(len(sim)):
 			for x in range(len(sim[0])):
 				s, f = q565(sim[y][x]), fw[y][x]
 				d = max(abs(s[i] - f[i]) for i in range(3))
+				spots += d > LIMIT
 				if d > worst:
 					worst, where = d, (x, y)
 		subprocess.run([sys.executable, os.path.join(ROOT, "tools", "apreslebip_compare.py"), ppm, png, "--out",
 				os.path.join(a.out, name + "-cmp.png")], check=True, capture_output=True)
-		ok = worst <= LIMIT
-		print("%-6s %s  worst %3d%s" % (name, "ok  " if ok else "FAIL", worst, "" if ok else " at %d,%d" % where))
+		ok = spots <= SPOTS
+		print("%-7s %s  worst %3d, %3d pixels over %d%s" % (name, "ok  " if ok else "FAIL", worst, spots, LIMIT,
+								      "" if ok else " (worst at %d,%d)" % where))
 		if not ok:
 			failed.append(name)
 	if failed:

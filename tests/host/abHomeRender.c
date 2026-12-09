@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ab_call.h"
+#include "ab_tiles.h"
 #include "ab_home.h"
 #include "gfx.h"
 
@@ -110,11 +111,41 @@ static void scene_rx_long(ab_call_t *c)
 	set(c->act2, "Q1ABC Joe seul");
 }
 
+static void tile(ab_tiles_t *m, const char *l, const char *v, const char *sub)
+{
+	ab_tile_t *t = &m->t[m->n++];
+	set(t->label, l);
+	set(t->value, v);
+	set(t->vsub, sub);
+}
+
+// P1 on Home: A's settings, the power tile selected
+static void scene_tiles(ab_tiles_t *m)
+{
+	memset(m, 0, sizeof *m);
+	m->card = 'A';
+	set(m->head, "TACFOR RDS · DMR");
+	set(m->name, "GOLF");
+	set(m->freq, "438.250");
+	set(m->freq_sub, "00");
+	tile(m, "Canal", "CH 01", "");
+	tile(m, "Puiss.", "Moyenne", "");
+	tile(m, "A qui", "Golf", "");
+	tile(m, "Interv.", "2", "");
+	tile(m, "Couleur", "CC 1", "");
+	tile(m, "Nom", "GOLF", "");
+	tile(m, "Fréq.", "438.250", "00");
+	tile(m, "Mode", "DMR", "");
+	tile(m, "Son PTT", "Oui", "");
+	m->sel = 1;
+	set(m->hint, "Puissance d'emission");
+}
+
 int main(int argc, char **argv)
 {
 	if (argc != 3 || (strcmp(argv[1], "home") != 0 && strcmp(argv[1], "tx") != 0 && strcmp(argv[1], "rx") != 0 &&
-			  strcmp(argv[1], "rx_long") != 0)) {
-		fprintf(stderr, "usage: abHomeRender home|tx|rx|rx_long OUT.ppm\n");
+			  strcmp(argv[1], "rx_long") != 0 && strcmp(argv[1], "tiles") != 0)) {
+		fprintf(stderr, "usage: abHomeRender home|tx|rx|rx_long|tiles OUT.ppm\n");
 		return 2;
 	}
 	if (!gfx_init(&disp)) {
@@ -125,6 +156,10 @@ int main(int argc, char **argv)
 		ab_home_t m;
 		scene_home(&m);
 		ab_home_draw(&m);
+	} else if (strcmp(argv[1], "tiles") == 0) {
+		static ab_tiles_t m;
+		scene_tiles(&m);
+		ab_tiles_draw(&m);
 	} else {
 		ab_call_t c;
 		if (strcmp(argv[1], "tx") == 0)
