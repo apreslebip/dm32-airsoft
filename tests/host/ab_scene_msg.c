@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Après le bip
+// Scenes of the Texte app (texte, relire, ecrire, msgs) and of the discreet screen for tools/apreslebip_check.py
+// (see ab_scene_base.c)
+#include <string.h>
+#include "ab_msg.h"
+
+void set(char *d, const char *s);
+
+static void texte(uint8_t sel)
+{
+	static ab_texte_t m;
+	static const char *const q[AB_QUICK_N] = { "EN POSITION", "AU DEPART", "RAS", "RECU" };
+	memset(&m, 0, sizeof m);
+	m.d.card = 'A';
+	set(m.d.name, "Golf");
+	m.sel = sel;
+	for (int i = 0; i < AB_QUICK_N; i++)
+		set(m.quick[i], q[i]);
+	ab_texte_draw(&m);
+}
+
+// SIM texte_quick {"v": "texte", "sel": 0, "tCard": "A", "tDest": "Golf"}
+void abs_texte_quick(void) { texte(0); }
+
+// SIM texte_write {"v": "texte", "sel": 4, "tCard": "A", "tDest": "Golf"}
+void abs_texte_write(void) { texte(4); }
+
+// SIM relire_short {"v": "relire", "tCard": "A", "tDest": "Golf", "tMsg": "EN POSITION"}
+void abs_relire_short(void)
+{
+	static ab_relire_t m;
+	memset(&m, 0, sizeof m);
+	m.d.card = 'A';
+	set(m.d.name, "Golf");
+	set(m.d.count, "11 / 60");
+	set(m.text, "EN POSITION");
+	set(m.send_key, "PTT");
+	ab_relire_draw(&m);
+}
+
+// SIM relire_long {"v": "relire", "tCard": "A", "tDest": "Golf", "tMsg": "CONTACT 2 VEH NORD FERME DANS LA CLAIRIERE AU SUD"}
+void abs_relire_long(void)
+{
+	static ab_relire_t m;
+	memset(&m, 0, sizeof m);
+	m.d.card = 'A';
+	set(m.d.name, "Golf");
+	set(m.d.count, "49 / 60");
+	set(m.text, "CONTACT 2 VEH NORD FERME DANS LA CLAIRIERE AU SUD");
+	set(m.send_key, "PTT");
+	ab_relire_draw(&m);
+}
+
+// SIM ecrire_text {"v": "ecrire", "tCard": "A", "tDest": "Paul", "wr": "CONTACT 2 VEH NORD FERME"}
+void abs_ecrire_text(void)
+{
+	static ab_ecrire_t m;
+	memset(&m, 0, sizeof m);
+	m.d.card = 'A';
+	set(m.d.name, "Paul");
+	set(m.d.count, "24 / 60");
+	set(m.text, "CONTACT 2 VEH NORD FERME");
+	set(m.del_key, "*");
+	ab_ecrire_draw(&m);
+}
+
+static void row(ab_msg_row_t *r, bool in, const char *name, const char *age, const char *text)
+{
+	r->in = in;
+	set(r->name, name);
+	set(r->age, age);
+	set(r->text, text);
+}
+
+// SIM msgs_two {"v": "msgs", "sel": 0}
+void abs_msgs_two(void)
+{
+	static ab_msgs_t m;
+	memset(&m, 0, sizeof m);
+	m.n = 2;
+	row(&m.row[0], true, "Paul", "2 min", "AU DEPART");
+	row(&m.row[1], false, "Golf", "5 min", "EN POSITION");
+	set(m.del_key, "*");
+	ab_msgs_draw(&m);
+}
+
+// SIM msgs_four {"v": "msgs", "sel": 1, "msgs": [{"d": "Reçu · Paul", "t": "AU DEPART", "a": "2 min", "r": 1}, {"d": "Envoyé · Golf", "t": "EN POSITION", "a": "5 min"}, {"d": "Reçu · Ines", "t": "CONTACT 2 VEH NORD FERME", "a": "9 min", "r": 1}, {"d": "Envoyé · Chefs", "t": "RAS", "a": "12 min"}]}
+void abs_msgs_four(void)
+{
+	static ab_msgs_t m;
+	memset(&m, 0, sizeof m);
+	m.n = 4;
+	m.sel = 1;
+	row(&m.row[0], true, "Paul", "2 min", "AU DEPART");
+	row(&m.row[1], false, "Golf", "5 min", "EN POSITION");
+	row(&m.row[2], true, "Ines", "9 min", "CONTACT 2 VEH NORD FERME");
+	row(&m.row[3], false, "Chefs", "12 min", "RAS");
+	set(m.del_key, "*");
+	ab_msgs_draw(&m);
+}
+
+// SIM msgs_none {"v": "msgs", "sel": 0, "msgs": []}
+void abs_msgs_none(void)
+{
+	static ab_msgs_t m;
+	memset(&m, 0, sizeof m);
+	set(m.del_key, "*");
+	ab_msgs_draw(&m);
+}
+
+// SIM discret_ab {"v": "discret"}
+void abs_discret_ab(void)
+{
+	static ab_discret_t m;
+	memset(&m, 0, sizeof m);
+	set(m.ptt.pre, "PTT sur ");
+	m.ptt.card = 'A';
+	set(m.ptt.post, " GOLF");
+	set(m.watch.pre, "Ecoute aussi ");
+	m.watch.card = 'B';
+	set(m.watch.post, " HAUTE");
+	ab_discret_draw(&m);
+}
+
+// SIM discret_a {"v": "discret", "w": "A"}
+void abs_discret_a(void)
+{
+	static ab_discret_t m;
+	memset(&m, 0, sizeof m);
+	set(m.ptt.pre, "PTT sur ");
+	m.ptt.card = 'A';
+	set(m.ptt.post, " GOLF");
+	m.watch.card = 'A';
+	set(m.watch.post, " seul");
+	ab_discret_draw(&m);
+}

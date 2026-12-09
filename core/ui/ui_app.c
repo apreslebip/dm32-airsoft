@@ -20,6 +20,7 @@
 #include "ui_svc_aprs.h"
 #include "ab_ds.h"
 #include "ab_home_radio.h"
+#include "ab_msg.h"
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
 #include "i18n.h"
@@ -1345,6 +1346,7 @@ bool ui_home_key(const input_event_t *ev)
 // Après le bip: Home as the web simulator draws it (ab_home.c); the radio's own call screens and banners stay theirs
 void ui_home_draw(void)
 {
+	ab_discret_leave();	// Home, whatever the way (Back held skips the screen's keys): the backlight and beeps come back
 	// the simulator's transmit and receive screens while PTT is held or a DMR call comes in
 	static ab_call_t c;
 	if (ab_call_from_view(view, &ui_st, &c)) {

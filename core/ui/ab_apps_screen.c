@@ -22,7 +22,7 @@ static void enter(void)
 static void open(uint8_t i)
 {
 	switch (i) {
-	case 0: ui_push(SCR_MESSAGES, 0); break;	// Texte: the radio's messages until ours
+	case 0: ui_push(SCR_AB_TEXTE, 0); break;	// Texte
 	case 5: ui_push(SCR_SETTINGS, 0); break;	// Radio FM: through Settings until ours
 	case 6: ui_push(SCR_SETTINGS, 0); break;
 	case 7: ui_push(SCR_ZONES, 0); break;
