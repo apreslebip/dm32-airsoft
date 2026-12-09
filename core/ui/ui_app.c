@@ -21,6 +21,7 @@
 #include "ab_ds.h"
 #include "ab_home_radio.h"
 #include "ab_msg.h"
+#include "ab_fm.h"
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
 #include "i18n.h"
@@ -1167,10 +1168,14 @@ static bool ab_home_key(const input_event_t *ev)
 	}
 	if (ev->gesture != GESTURE_PRESS && !(ev->action == ACT_ENC_STEP || (is_nav(ev) && ev->gesture == GESTURE_REPEAT)))
 		return false;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && ev->gesture == GESTURE_PRESS) {
+		ui_push(SCR_AB_NF, (uint16_t)('0' + (ev->action - ACT_DIGIT_0)));	// a frequency typed: the new frequency wizard
+		return true;
+	}
 	switch (ev->action) {
 	case ACT_NAV_LEFT:		// P1
 		if (ui_st.unread > 0)
-			ui_push(SCR_MESSAGES, 0);
+			ui_push(SCR_AB_MSGS, 0);
 		else
 			ui_push(SCR_AB_TILES, 0);
 		return true;
@@ -1346,7 +1351,9 @@ bool ui_home_key(const input_event_t *ev)
 // Après le bip: Home as the web simulator draws it (ab_home.c); the radio's own call screens and banners stay theirs
 void ui_home_draw(void)
 {
-	ab_discret_leave();	// Home, whatever the way (Back held skips the screen's keys): the backlight and beeps come back
+	// Home, whatever the way (Back held skips the screens' keys): the backlight, the beeps and A come back
+	ab_discret_leave();
+	ab_fm_leave();
 	// the simulator's transmit and receive screens while PTT is held or a DMR call comes in
 	static ab_call_t c;
 	if (ab_call_from_view(view, &ui_st, &c)) {
@@ -2480,6 +2487,7 @@ void ui_app_key(const input_event_t *ev)
 	const ui_scr_def_t *d = ui_scr[stack[sp].scr];
 	if (ev->action == ACT_QUICK && ev->gesture == GESTURE_PRESS && stack[sp].scr != SCR_QUICK &&
 			stack[sp].scr != SCR_DIAG && stack[sp].scr != SCR_HOME && !typing &&
+			strncmp(d->name, "ab-", 3) != 0 &&	// our screens use * themselves (erase)
 			!ON_BL_TEST()) {	// * steps the rate in the backlight tests
 		ui_push(SCR_QUICK, 0);
 		return;

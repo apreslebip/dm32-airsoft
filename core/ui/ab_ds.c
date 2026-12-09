@@ -52,7 +52,38 @@ void ab_toast(const char *title, const char *line, ab_ctx_t ctx, bool refused)
 		}
 	// .hud: 140 px wide, at least 120 high, padding 12px 8px, its lines 5 px apart and centered
 	const ab_font_t *fi = &ab_font_b40, *fb = &ab_font_b16, *f = &ab_font_r14;
-	int32_t ih = P(40), th = LH16, lh = line[0] ? LH14 : 0;
+	// the title wraps at spaces to fit 124 px (140 less the padding), up to three lines 18.4 px apart (.hud b)
+	char tl[3][40];
+	int nt = 0;
+	const char *p = title;
+	while (*p && nt < 3) {
+		size_t best = 0, i = 0;
+		char buf[40];
+		while (p[i] && i < sizeof buf - 1) {
+			if (p[i] == ' ' || p[i + 1] == '\0') {
+				size_t k = p[i] == ' ' ? i : i + 1;
+				memcpy(buf, p, k);
+				buf[k] = '\0';
+				if (best != 0 && ab_text_width(fb, buf, 0) > P(124))
+					break;
+				best = k;
+			}
+			i++;
+		}
+		if (best == 0)
+			best = i;
+		if (nt == 2)
+			best = strlen(p) < sizeof tl[0] ? strlen(p) : sizeof tl[0] - 1;
+		memcpy(tl[nt], p, best);
+		tl[nt++][best] = '\0';
+		p += best;
+		while (*p == ' ')
+			p++;
+	}
+	if (nt == 0)
+		tl[nt++][0] = '\0';
+	int32_t lh16 = P(18) + P(2) / 5;	// 18.4 px
+	int32_t ih = P(40), th = LH16 + (nt - 1) * lh16, lh = line[0] ? LH14 : 0;
 	int32_t ch = ih + P(5) + th + (line[0] ? P(5) + lh : 0);
 	int32_t h = ch + P(24) < P(120) ? P(120) : ch + P(24);
 	int32_t x = P(40), y = ab_center(P(310) - h) * 2 / 2;
@@ -62,7 +93,11 @@ void ab_toast(const char *title, const char *line, ab_ctx_t ctx, bool refused)
 	ab_text(fi, x + ab_center(P(140) - ab_text_width(fi, icon, 0)), ab_baseline(fi, top, ih), icon,
 		refused ? AB_RED : ctx_color(ctx), 0);
 	top += ih + P(5);
-	ab_text(fb, x + ab_center(P(140) - ab_text_width(fb, title, 0)), ab_baseline(fb, top, th), title, AB_TX, 0);
+	for (int i = 0; i < nt; i++) {
+		int32_t ly = top + i * lh16;
+		ab_text_fit(fb, x + ab_center(P(140) - ab_text_width(fb, tl[i], 0)), ab_baseline(fb, ly, LH16), tl[i], AB_TX, 0,
+			x + P(132));
+	}
 	if (line[0]) {
 		top += th + P(5);
 		ab_text(f, x + ab_center(P(140) - ab_text_width(f, line, 0)), ab_baseline(f, top, lh), line, AB_SUB, 0);

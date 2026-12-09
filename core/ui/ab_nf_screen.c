@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Après le bip
+// Nouvelle fréq. on the radio: a digit on Home opens it with that digit (ui_push(SCR_AB_NF, '0' + digit); 0 opens
+// it empty). 1: six digits make the frequency, refused outside the radio's bands. 2: listen on A (the VFO set to it)
+// or save it. 3: its name, the digit keys tapping letters as on a phone. 4: its CTCSS (885 is 88.5, 0 none). 5: the
+// lists (the codeplug's zones) to put it in, then a new channel written and added to each with the zone editor's
+// storage job. Listening on B isn't on the radio yet. * erases, Back goes a step back
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "ab_nf.h"
+#include "board.h"
+#include "codeplug/codeplug.h"
+#if CONFIG_ZONE_EDIT
+#include "codeplug/zone_edit.h"
+#endif
+#include "ui_nav.h"
+#include "ui_screens.h"
+#include "ui_svc.h"
+
+#define NAME_MAX	12
+#define TAP_MS		900u	// the same key again within this: the next letter on it
+
+static ab_nf_t m;
+static char ctd[5];		// the CTCSS digits typed
+static uint16_t row, first;	// step 5: the row selected (a zone, or the save row after them) and the first shown
+static uint64_t on;		// step 5: the zones ticked (the first 64)
+static uint8_t tap_key, tap_i;
+static uint32_t tap_ms;
+
+static uint32_t hz(void)
+{
+	return (uint32_t)strtoul(m.d, NULL, 10) * 1000u;
+}
+
+static uint16_t zones(void)
+{
+	uint16_t n = codeplug_zone_count();
+	return n > 64u ? 64u : n;
+}
+
+static void draw(void)
+{
+	if (m.step == 5) {
+		uint16_t zc = zones();
+		m.nl = (uint8_t)(zc < AB_NF_LISTS ? zc : AB_NF_LISTS);
+		if (row < zc && row < first)
+			first = row;
+		if (row < zc && row >= first + m.nl)
+			first = (uint16_t)(row - m.nl + 1u);
+		for (uint8_t i = 0; i < m.nl; i++) {
+			if (!codeplug_zone_name((uint16_t)(first + i), m.list[i]))
+				m.list[i][0] = 0;
+			m.on[i] = (on >> (first + i)) & 1u;
+		}
+		m.sel = row >= zc ? m.nl : (uint8_t)(row - first);
+	}
+	ab_nf_draw(&m);
+}
+
+static void enter(void)
+{
+	uint16_t arg = ui_frame()->arg;
+	memset(&m, 0, sizeof m);
+	m.step = 1;
+	m.card = 'A';
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on && ui_st.dual.sel)
+		m.card = 'B';
+#endif
+	if (arg >= '0' && arg <= '9')
+		m.d[0] = (char)arg;
+	ctd[0] = 0;
+	on = 0;
+	row = first = 0;
+	tap_key = 0;
+}
+
+static void fmt(char *d, size_t n)
+{
+	snprintf(d, n, "%.3s.%.3s", m.d, m.d + 3);
+}
+
+static void listen(void)
+{
+	static char msg[24];
+	if (m.card == 'B') {
+		ui_toast("Pas encore sur la radio");
+		return;
+	}
+	radio_req_vfo(true);
+	radio_req_vfo_set(hz());
+	ui_go_home();
+	char f[12];
+	fmt(f, sizeof f);
+	snprintf(msg, sizeof msg, "A sur %s", f);
+	ui_toast(msg);
+}
+
+static void save(void)
+{
+	static char msg[40];
+	if (on == 0) {
+		ui_toast("Cocher une liste");
+		return;
+	}
+#if CONFIG_ZONE_EDIT
+	static zone_op_t op;
+	uint16_t num = codeplug_free_channel();
+	if (num == 0) {
+		ui_toast("Mémoire pleine");
+		return;
+	}
+	memset(&op, 0, sizeof op);
+	channel_t *c = &op.ch;
+	if (m.name[0])
+		snprintf(c->name, sizeof c->name, "%s", m.name);
+	else
+		fmt(c->name, sizeof c->name);
+	c->rx_hz = c->tx_hz = hz();
+	c->mode = RADIO_MODE_FM;
+	c->bw = RADIO_BW_12K5;
+	c->power = CODEPLUG_POWER_DEFAULT;
+	c->timeslot = 1;
+	c->rx_only = !board_in_band(c->rx_hz, true);
+	if (m.ct[0]) {
+		uint32_t v = (uint32_t)strtoul(ctd, NULL, 10);
+		c->rx_tone.type = c->tx_tone.type = TONE_CTCSS;
+		c->rx_tone.value = c->tx_tone.value = (uint16_t)(strlen(ctd) >= 3 ? v : v * 10u);
+	}
+	// the channel goes into the first zone ticked as a new one, then into the others
+	bool added = false;
+	for (uint16_t z = 0; z < zones(); z++) {
+		if (!((on >> z) & 1u))
+			continue;
+		static zone_t zz;	// large (80 channels): not on the task's stack
+		uint16_t pos = codeplug_zone(z, &zz) ? zz.count : 0u;
+		op.kind = added ? ZONE_OP_INSERT : ZONE_OP_ADD_NEW;
+		op.zone = z;
+		op.pos = pos;
+		op.channel = num;
+		if (!ui_svc_zone_edit(&op)) {
+			ui_toast("Pas encore · réessayer");
+			return;
+		}
+		added = true;
+	}
+	ui_go_home();
+	snprintf(msg, sizeof msg, "%s enregistré", c->name);
+	ui_toast(msg);
+#else
+	(void)msg;
+	ui_toast("Pas encore sur la radio");
+#endif
+}
+
+// The phone keypad's letters (the simulator's LET)
+static void tap(uint8_t k)
+{
+	static const char *const let[10] = { " ", "1", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ" };
+	size_t n = strlen(m.name);
+	const char *l = let[k];
+	if (k == tap_key && ui_st.now_ms - tap_ms < TAP_MS && n > 0) {
+		tap_i++;
+		n--;
+	} else {
+		if (n >= NAME_MAX)
+			return;
+		tap_key = k;
+		tap_i = 0;
+	}
+	tap_ms = ui_st.now_ms;
+	m.name[n] = l[tap_i % strlen(l)];
+	m.name[n + 1] = 0;
+}
+
+static void ct_digit(char c)
+{
+	size_t n = strlen(ctd);
+	if (n >= 4)
+		return;
+	ctd[n] = c;
+	ctd[n + 1] = 0;
+	if (strcmp(ctd, "0") == 0) {
+		ctd[0] = 0;
+		m.ct[0] = 0;
+		return;
+	}
+	n++;
+	if (n >= 3)
+		snprintf(m.ct, sizeof m.ct, "%.*s.%c", (int)(n - 1), ctd, ctd[n - 1]);
+	else
+		snprintf(m.ct, sizeof m.ct, "%s", ctd);
+}
+
+static bool key(const input_event_t *ev)
+{
+	bool press = ev->gesture == GESTURE_PRESS;
+	bool nav = press || ev->gesture == GESTURE_REPEAT;
+	bool dig = ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9;
+	char c = dig ? (char)('0' + (ev->action - ACT_DIGIT_0)) : 0;
+	if (ev->action == ACT_ENC_STEP)
+		return true;
+	switch (m.step) {
+	case 1:
+		if (dig && press && strlen(m.d) < 6) {
+			size_t n = strlen(m.d);
+			m.d[n] = c;
+			m.d[n + 1] = 0;
+			if (n + 1 == 6) {
+				if (board_in_band(hz(), false)) {
+					m.step = 2;
+					m.sel = 1;
+				} else {
+					m.d[0] = 0;
+					ui_toast("Hors bande");
+				}
+			}
+		} else if (ev->action == ACT_QUICK && press && m.d[0]) {
+			m.d[strlen(m.d) - 1] = 0;
+		} else if (ev->action == ACT_BACK) {
+			return false;
+		}
+		return true;
+	case 2:
+		if ((ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN) && nav)
+			m.sel = (uint8_t)(1u - m.sel);
+		else if (ev->action == ACT_NAV_LEFT && press)
+			listen();
+		else if (ev->action == ACT_NAV_RIGHT && press)
+			m.step = 3;
+		else if (ev->action == ACT_SELECT && press) {
+			if (m.sel == 0)
+				listen();
+			else
+				m.step = 3;
+		} else if (ev->action == ACT_BACK && press) {
+			m.step = 1;
+			m.d[0] = 0;
+		} else if (ev->action == ACT_BACK) {
+			return false;
+		}
+		return true;
+	case 3:
+		if (dig && press)
+			tap((uint8_t)(c - '0'));
+		else if (ev->action == ACT_QUICK && press && m.name[0]) {
+			m.name[strlen(m.name) - 1] = 0;
+			tap_key = 0;
+		} else if (ev->action == ACT_SELECT && press)
+			m.step = 4;
+		else if (ev->action == ACT_BACK && press)
+			m.step = 2;
+		else if (ev->action == ACT_BACK)
+			return false;
+		return true;
+	case 4:
+		if (dig && press)
+			ct_digit(c);
+		else if (ev->action == ACT_QUICK && press) {
+			ctd[0] = 0;
+			m.ct[0] = 0;
+		} else if (ev->action == ACT_SELECT && press) {
+			m.step = 5;
+			row = first = 0;
+		} else if (ev->action == ACT_BACK && press)
+			m.step = 3;
+		else if (ev->action == ACT_BACK)
+			return false;
+		return true;
+	default: {
+		uint16_t n = (uint16_t)(zones() + 1u);
+		if ((ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN) && nav)
+			row = (uint16_t)((row + (ev->action == ACT_NAV_DOWN ? 1u : n - 1u)) % n);
+		else if (ev->action == ACT_SELECT && press) {
+			if (row < zones())
+				on ^= (uint64_t)1u << row;
+			else
+				save();
+		} else if (ev->action == ACT_BACK && press)
+			m.step = 4;
+		else if (ev->action == ACT_BACK)
+			return false;
+		return true;
+	}
+	}
+}
+
+const ui_scr_def_t ab_nf_screen = {
+	.name = "ab-nf", .flags = SF_FIELD, .key = key, .draw = draw, .enter = enter,
+};
