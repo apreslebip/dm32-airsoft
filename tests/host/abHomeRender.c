@@ -52,8 +52,10 @@ static void scene_home(ab_home_t *m)
 	set(m->team[1].where, "120 m NE");
 	set(m->team[2].name, "Marc");
 	set(m->team[2].where, "310 m S");
+	set(m->bar_left_key, "P1");
 	set(m->bar_left, "Réglages");
 	m->bar_left_card = 'A';
+	set(m->bar_right_key, "P2");
 	set(m->bar_right, "Menu");
 }
 
