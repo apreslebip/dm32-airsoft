@@ -25,9 +25,13 @@ static void bar(const ab_call_t *c)
 	if (c->key2[0]) {
 		// a second group: space-between puts it against the right edge, or right after the first when they don't
 		// both fit (no space left to share: they pack from the start and the second runs past the edge)
+		// the second group shrinks to what is left and ends with an ellipsis (.bb>span:last-child)
 		int32_t w = ab_text_width(fb, c->key2, 0) + P(3) + ab_text_width(f, c->act2, 0);
-		x = ab_text(fb, P(215) - w > x ? P(215) - w : x, base, c->key2, AB_TX, 0) + P(3);
-		ab_text(f, x, base, c->act2, AB_SUB, 0);
+		int32_t x2 = P(215) - w > x ? P(215) - w : x;
+		ab_clip(x2, P(286), P(215) - x2, P(24));
+		x = ab_text(fb, x2, base, c->key2, AB_TX, 0) + P(3);
+		ab_text_fit(f, x, base, c->act2, AB_SUB, 0, P(215));
+		gfx_clip_off();
 	}
 }
 
