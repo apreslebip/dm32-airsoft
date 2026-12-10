@@ -121,3 +121,15 @@ a { color: var(--accent); }
 /* the drawing of the radio starts level with the first instruction */
 .c7-grid > :first-child > :first-child, #flasher .c7-grid ol.steps:first-child { margin-top: 0; }
 .c7-grid .radio-top, .c7-grid .rt-pic, .c7-grid .rt-img { margin-top: 0; }
+/* a step with the radio drawn: the title and the instructions on the left, the radio on the right from the title's
+   top, so the two columns start on one line */
+#flasher .panel:has(> .c7-grid) { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-rows: auto 1fr; column-gap: var(--space-5); align-items: start; }
+#flasher .panel:has(> .c7-grid) > h2 { grid-column: 1; grid-row: 1; }
+#flasher .panel:has(> .c7-grid) > .c7-grid { display: contents; }
+#flasher .panel:has(> .c7-grid) > .c7-grid > div { grid-column: 1; grid-row: 2; }
+#flasher .panel:has(> .c7-grid) > .c7-grid > .radio-top { grid-column: 2; grid-row: 1 / span 2; }
+@media (max-width: 760px) {
+	#flasher .panel:has(> .c7-grid) { grid-template-columns: minmax(0, 1fr); }
+	#flasher .panel:has(> .c7-grid) > .c7-grid > .radio-top { grid-column: 1; grid-row: 2; }
+	#flasher .panel:has(> .c7-grid) > .c7-grid > div { grid-row: 3; }
+}
