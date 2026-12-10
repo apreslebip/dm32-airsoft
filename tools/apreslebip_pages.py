@@ -39,7 +39,7 @@ def save(p, d):
 # The page's own texts, shorter than the site's: a quick utility page (the catalog's keys, in the page's i18n data)
 SHORT = {
 	"flash.task.update.text": "La radio a déjà %s : elle passe à la dernière version. Canaux et réglages gardés." % NAME,
-	"flash.task.install.text": "Première fois : remplace le firmware Baofeng par %s." % NAME,
+	"flash.task.install.text": "Première installation, ou nouvelle version de %s." % NAME,
 	"flash.original.text": "Remet le firmware Baofeng. Canaux et étalonnage gardés.",
 	"flash.task.restart": "Radio bloquée",
 	"flash.task.restart.text": "Restée en mode mise à jour : la redémarre.",

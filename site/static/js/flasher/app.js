@@ -927,7 +927,7 @@ function startView() {
 			el.append(h("span", { class: "choice-go", "aria-hidden": "true" }, "›"));
 			return el;
 		};
-		const cards = [choice("update", "⟳"), choice("install", "⤓"), originalChoice(), choice("restart", "⏻")].filter(Boolean);
+		const cards = [choice("install", "⤓"), originalChoice(), choice("restart", "⏻")].filter(Boolean);	// Install also updates
 		return h("div", { class: "flasher" },
 			...support,
 			h("div", { class: "choice-grid choice-list" }, cards.map((c, i) => numbered(c, i + 1))),
