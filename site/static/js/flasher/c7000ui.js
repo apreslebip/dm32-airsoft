@@ -228,7 +228,7 @@ function chainSlots(left) {
 	const at = CHAIN.indexOf(ch.stage);
 	const first = S().first || { radio: S().radio, firmware: S().firmware };
 	const maps = ch.maps || {};
-	const kb = (fw) => `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`;
+	const kb = (fw) => `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`;
 	const head = (title, text) => {
 		const note = h("span", { class: "small muted" }, text);
 		return { el: h("h3", { class: "chain-head" }, title, " ", note), note };
@@ -963,7 +963,7 @@ function backupOptions(want, { firstInstall = false, text = (k) => t(`flash.c7.b
 			showNote();
 		} }),
 		h("span", {}, h("b", {}, title), h("span", { class: "why" }, why, " ", times[k] = h("span", { "data-time": k }))), h("span"));
-	const mb = (n) => `${n / 0x100000} MB`;
+	const mb = (n) => t("flash.unit.mb", { size: n / 0x100000 });
 	const calSpan = calLayout()?.area || 0x2000;	// the codeplug area, or the two copies
 	const spans = { progmem: ["progmem", progSize()], cal: [dataMem(), calSpan], q128: [dataMem(), dataSize()] };
 	const refresh = () => { for (const [k, el] of Object.entries(times)) el.textContent = readTime(...spans[k]); };
@@ -1339,7 +1339,7 @@ async function saveBundle() {
 	const fwNow = c.rfoundry ? { kind: "rfoundry", git: c.rfoundry.git, codec: c.rfoundry.codec, features: c.rfoundry.features } : { kind: c.analysis?.firmware === "stock" ? "stock" : "unknown",
 		version: c.analysis?.codec ? `with the ${String(c.analysis.codec.profile.tag).padStart(3, "0")} codec` : null };
 	const meta = { radio: { board: S().radio.id, name: S().radio.name, model: S().radio.model, chip: null, jedec: c.jedec }, firmware_now: fwNow, contents: parts.map((p) => p.what).join("+"),
-		notes: [t(dataMem() === "nand" ? "flash.c7.bundle_note_nand" : "flash.c7.bundle_note", { progmem: `${progSize() / 0x100000} MB`, data: `${dataSize() / 0x100000} MB` })],
+		notes: [t(dataMem() === "nand" ? "flash.c7.bundle_note_nand" : "flash.c7.bundle_note", { progmem: t("flash.unit.mb", { size: progSize() / 0x100000 }), data: t("flash.unit.mb", { size: dataSize() / 0x100000 }) })],
 		// the NAND sectors whose ECC failed: nand.bin holds them as the chip does, uncorrected (Stub.dump)
 		...(c.q128 && c.nandEcc?.length ? { nand_ecc: c.nandEcc.map((a) => `0x${a.toString(16)}`) } : {}) };
 	const bytes = await makeBundle(meta, parts, { git: S().data.site.git, url: location.origin });
@@ -1524,7 +1524,7 @@ function writeOne() {
 	}, { primary: true });
 	const writeLeft = h("div", {}, cableBanner(),
 			h("dl", { class: "kv-list" },
-				h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`),
+				h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`),
 				h("dt", {}, t("flash.c7.write.codec")), h("dd", {}, what)),
 			d.mode === "none" ? noCodecNotice(c.analysis?.notRead) : null,
 			h("div", { class: "notice" }, h("p", {}, h("b", {}, t("flash.c7.write.careful"))), h("p", {}, t(hasLed() ? "flash.c7.write.careful_text" : "flash.c7.write.careful_text_noled"))),

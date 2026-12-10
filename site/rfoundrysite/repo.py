@@ -200,8 +200,13 @@ def variants():
 					reason.append(line[1:].strip())
 					continue
 				fm = re.match(r"^CONFIG_(\w+)\s*\?=\s*n\s*$", line)
+				on = re.match(r"^CONFIG_(\w+)\s*\?=\s*y\s*$", line)
 				if fm:
 					v["off"].append({"name": fm.group(1), "why": " ".join(reason)})
+				elif on:
+					# Après le bip: a switch off by default that this variant is built for (CONFIG_AB_UI, ...);
+					# make print-config resolves it with the rest
+					v.setdefault("on", []).append({"name": on.group(1), "why": " ".join(reason)})
 				elif line.strip():
 					raise SourceError("%s: a variant only turns switches off (CONFIG_X ?= n): %r" % (p, line))
 				reason = []

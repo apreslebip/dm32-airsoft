@@ -392,7 +392,7 @@ export function makeStockRoutes(host) {
 			notices: d.mode === "none" ? [noCodecNotice(true)] : [],
 			confirm: async () => (await acceptVariant(variantVerdict(S(), boardId())))
 				&& (d.mode !== "none" || confirmNoCodec(() => { S().c7none = false; ctx.back(); })),
-			rows: [[t("flash.c7.write.firmware"), `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`], [t("flash.c7.write.codec"), what]],
+			rows: [[t("flash.c7.write.firmware"), `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`], [t("flash.c7.write.codec"), what]],
 			report: { task: "install", source: fw.origin || "", radio: boardId(), firmware: String(fw.manifest.version || ""),
 				variant: fw.variant || fw.manifest.variant || (fw.manifest.dev_build ? "dev" : ""), features: fw.manifest.features || "", build: fw.build || null },
 			done: t(TEXTS[protocol()].ok), name: `rfoundry_${boardId()}.bin`, onDone: () => ctx.next() });
@@ -439,7 +439,7 @@ export function makeStockRoutes(host) {
 			p.el = h("section", { class: "both-step" }, h("h3", { class: "both-head" }, h("span", { class: "both-n" }, String(i + 1)), " ", t(`flash.both.${p.key}`), " ", p.state), p.body);
 		}
 		const box = panel(t("flash.c7.write.title"), cableBanner(),
-			h("dl", { class: "kv-list" }, h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`),
+			h("dl", { class: "kv-list" }, h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`),
 				h("dt", {}, t("flash.c7.write.codec")), h("dd", {}, what)),
 			...parts.map((p) => p.el), careful, h("details", { class: "small" }, h("summary", {}, t("flash.c7.log")), c.log.el));
 		const left = () => S().c7 !== c || !box.isConnected;

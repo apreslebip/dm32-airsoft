@@ -6,10 +6,12 @@
     site/build.py --out build/site --firmware build/dist
     tools/apreslebip_pages.py [--site build/site] [--out build/pages]
 
-Keeps the install page, its scripts, styles and data, and the release images. Lists the DM-32UV only, with the
-airsoft build only. The page is labeled as this project's, based on RadioFoundry, and links to no page it doesn't ship.
+Keeps the install page in French (the site's fr/flash/), its scripts, styles and data, and the release images. Lists
+the DM-32UV only, with the airsoft build only. The page is labeled as this project's, based on RadioFoundry, and links
+to no page it doesn't ship.
 """
 import argparse
+import html
 import json
 import os
 import re
@@ -20,6 +22,8 @@ VARIANT = "airsoft"
 NAME = "DM-32 Airsoft"
 REPO = "https://github.com/apreslebip/dm32-airsoft"
 UPSTREAM = "https://github.com/radiofoundry/radiofoundry"
+LANG = "fr"		# the page's language: site/i18n/fr.json, built under fr/
+I18N = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "i18n")
 
 
 def load(p):
@@ -48,7 +52,7 @@ def main():
 	if os.path.exists(a.out):
 		shutil.rmtree(a.out)
 	os.makedirs(a.out)
-	for d in ("flash", "static", "data", "firmware"):
+	for d in ("static", "data", "firmware"):
 		src = os.path.join(a.site, d)
 		if os.path.isdir(src):
 			shutil.copytree(src, os.path.join(a.out, d))
@@ -72,13 +76,18 @@ def main():
 	save(os.path.join(data, "releases.json"), rel)
 	s = load(os.path.join(data, "site.json"))
 	s["repo"] = REPO
-	s["languages"] = ["en"]
+	s["languages"] = [l for l in s["languages"] if (l["code"] if isinstance(l, dict) else l) == LANG]
 	s["reports"] = {"sentry_dsn": ""}
+	s.pop("community", None)		# RadioFoundry's group: questions go to this project's issues
 	save(os.path.join(data, "site.json"), s)
 
-	page = os.path.join(a.out, "flash", "index.html")
-	with open(page) as f:
+	# The French page, one level up: fr/flash/ becomes flash/, so its links into fr/ and to the site root lose a level
+	with open(os.path.join(a.site, LANG, "flash", "index.html"), encoding="utf-8") as f:
 		h = f.read()
+	h = h.replace('"../../%s/' % LANG, '"../').replace('"../../', '"../')
+	# a text of the page as the site build put it there: the French, else the English it falls back to
+	cat = dict(load(os.path.join(I18N, "en.json")), **load(os.path.join(I18N, LANG + ".json")))
+	tr = lambda key: re.escape(cat[key])
 	h = h.replace("· RadioFoundry", "· " + NAME)
 	h = re.sub(r'<meta (property|name)="(og|twitter):[^>]*>\s*', "", h)
 	h = re.sub(r'<link rel="alternate"[^>]*>\s*', "", h)
@@ -87,27 +96,35 @@ def main():
 	h = re.sub(r'<nav id="site-nav".*?</nav>', "", h, flags=re.S)
 	h = re.sub(r'<button class="nav-toggle".*?</button>', "", h, flags=re.S)
 	h = re.sub(r'<details class="lang-switch">.*?</details>', "", h, flags=re.S)
-	h = h.replace('<main id="main">', '<main id="main">\n<p class="wrap small">%s is based on <a href="%s">RadioFoundry</a> '
-		'(MIT license), not an official RadioFoundry release. Source: <a href="%s">%s</a>.</p>' % (NAME, UPSTREAM, REPO, REPO[8:]), 1)
+	h = h.replace('<main id="main">', '<main id="main">\n<p class="wrap small">%s est basé sur <a href="%s">RadioFoundry</a> '
+		'(licence MIT), sans être une version officielle de RadioFoundry. Code source : <a href="%s">%s</a>.</p>'
+		% (NAME, UPSTREAM, REPO, REPO[8:]), 1)
 	# This page reports nothing and has no team on call: say so, and send questions to this project's issues
 	issues = REPO + "/issues"
-	h = sub1(r'<h3>If Something Goes Wrong</h3>\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>',
-		'<h3>If Something Goes Wrong</h3>\n\t<p>If a step fails, try it again: that is safe. For a question or a problem, '
-		'<a href="%s" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>' % issues, h)
-	h = sub1(r'(<summary>How can I give feedback\?</summary>)\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>',
-		r'\1\n\t\t<p>Open an issue on <a href="%s" target="_blank" rel="noopener">GitHub</a>. This page sends no report by '
-		'itself.</p>' % issues, h)
+	h = sub1(r'(<h3>%s</h3>)\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>' % tr("flash.beta.help_title"),
+		r'\1\n\t<p>Si une étape échoue, vous pouvez la recommencer sans risque. Pour une question ou un problème, '
+		'<a href="%s" target="_blank" rel="noopener">ouvrez un ticket sur GitHub</a>.</p>' % issues, h)
+	h = sub1(r'(<summary>%s</summary>)\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>' % tr("flash.beta.faq_feedback_q"),
+		"\\1\n\t\t<p>Ouvrez un ticket sur <a href=\"%s\" target=\"_blank\" rel=\"noopener\">GitHub</a>. Cette page n’envoie "
+		"aucun rapport d’elle-même.</p>" % issues, h)
 	h = sub1(r'<a class="help-card" href="https://www\.facebook\.com/[^"]*".*?</a>\s*', "", h)
 	h = sub1(r'<details class="wrap flash-log small">.*?</details>',
-		'<p class="wrap small">This page sends nothing anywhere. Your firmware files, backups and radio data stay on '
-		'this computer.</p>', h)
-	h = sub1(r'<p>RadioFoundry is MIT licensed · .*?</p>',
-		'<p>%s, based on <a href="%s">RadioFoundry</a> · MIT license · <a href="%s">Source code</a> · '
-		'<a href="https://radiofoundry.org/docs/">RadioFoundry docs</a></p>' % (NAME, UPSTREAM, REPO), h)
+		'<p class="wrap small">Cette page n’envoie rien sur Internet. Vos fichiers de firmware, vos sauvegardes et les '
+		'données de la radio restent sur cet ordinateur.</p>', h)
+	h = sub1(r'<p>%s · .*?</p>' % tr("footer.license"),
+		'<p>%s, basé sur <a href="%s">RadioFoundry</a> · Licence MIT · <a href="%s">Code source</a> · '
+		'<a href="https://radiofoundry.org/docs/">Documentation RadioFoundry (en anglais)</a></p>' % (NAME, UPSTREAM, REPO), h)
 	h = h.replace('href="../docs/', 'href="https://radiofoundry.org/docs/')
+	# This page sends no report: the privacy note says only what stays on the computer
+	priv = cat["flash.start.privacy"]
+	ours = ("Le firmware vient de ce site. Votre fichier de firmware d’origine, vos sauvegardes et les données de la "
+		"radio restent sur votre ordinateur. Cette page n’envoie aucun rapport.")
+	for form in (priv, json.dumps(priv, ensure_ascii=False)[1:-1], json.dumps(priv)[1:-1], html.escape(priv, False)):
+		h = h.replace(form, ours)
 	if "facebook.com" in h:
 		raise SystemExit("a Facebook link is left in the page")
-	with open(page, "w") as f:
+	os.makedirs(os.path.join(a.out, "flash"))
+	with open(os.path.join(a.out, "flash", "index.html"), "w", encoding="utf-8") as f:
 		f.write(h)
 	with open(os.path.join(a.out, "index.html"), "w") as f:
 		f.write('<!doctype html><meta charset="utf-8"><title>%s</title><meta http-equiv="refresh" content="0; url=flash/">'

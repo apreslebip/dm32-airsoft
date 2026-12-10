@@ -922,8 +922,8 @@ function originalChoice() {
 		S.restoreHint = "stock";
 		S.toOriginal = true;
 		render();
-	} }, h("strong", {}, "⎌ Back to Original Firmware"),
-	h("span", { class: "small muted" }, `Put the manufacturer's firmware back on the ${r.name}. Its channels and calibration stay.`));
+	} }, h("strong", {}, `⎌ ${t("flash.original.title")}`),
+	h("span", { class: "small muted" }, t("flash.original.text", { radio: r.name })));
 }
 
 // The practice links: the first radio, and the first one flashed through the C7 stub on stock firmware and on RadioFoundry
@@ -1548,10 +1548,10 @@ async function releaseImage(redraw) {
 	redraw();
 	try {
 		const rel = S.data.releases.filter((x) => x.board === S.radio.id && (x.variant || "full") === variant).at(-1);
-		if (!rel) throw new Error("This page has no prebuilt image for this build.");
+		if (!rel) throw new Error(t("flash.build.no_release"));
 		const [m, img] = await Promise.all([fetch(ROOT + rel.manifest).then((r) => r.json()),
 			fetch(ROOT + rel.image).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((x) => new Uint8Array(x))]);
-		if (rel.sha256 && await sha256(img) !== rel.sha256) throw new Error("The firmware file is damaged. Reload this page and try again.");
+		if (rel.sha256 && await sha256(img) !== rel.sha256) throw new Error(t("flash.build.damaged"));
 		await verify(m, img, fb(), S.board.id);
 		S.firmware = { manifest: m, image: img, source: `${rel.variant || ""} ${m.version}`.trim(), origin: "release", variant, selection: key };
 		S.build = null;
@@ -2293,7 +2293,7 @@ async function measureRate() {
 
 function estimate(bytes, s) {
 	const mb = bytes / 1048576;
-	const size = mb >= 1 ? `${num(mb, { maximumFractionDigits: mb >= 10 ? 0 : 1, minimumFractionDigits: mb >= 10 ? 0 : 1 })} MB` : `${num(Math.round(bytes / 1024))} KB`;
+	const size = mb >= 1 ? t("flash.unit.mb", { size: num(mb, { maximumFractionDigits: mb >= 10 ? 0 : 1, minimumFractionDigits: mb >= 10 ? 0 : 1 }) }) : t("flash.unit.kb", { size: num(Math.round(bytes / 1024)) });
 	if (s == null) return t("flash.backup.time_unknown", { size });
 	return s < 60 ? t("flash.backup.time_lt1", { size }) : t("flash.backup.time_min", { size, n: Math.round(s / 60) });
 }
@@ -2425,7 +2425,7 @@ function planTable(plan) {
 	return h("div", { class: "table-wrap" }, h("table", { class: "plan" },
 		h("thead", {}, h("tr", {}, h("th", {}, t("flash.plan.sector")), h("th", {}, t("flash.plan.address")), h("th", {}, t("flash.plan.size")), h("th", {}, t("flash.plan.action")))),
 		h("tbody", {}, plan.steps.map((st) => h("tr", {},
-			h("td", {}, st.sector.index), h("td", {}, `${hex(st.sector.addr)}`), h("td", {}, `${st.sector.size / 1024} KB`),
+			h("td", {}, st.sector.index), h("td", {}, `${hex(st.sector.addr)}`), h("td", {}, t("flash.unit.kb", { size: st.sector.size / 1024 })),
 			h("td", { class: st.action === "write" || st.action === "erase" ? "write" : st.action === "keep" ? "keep" : "" },
 				st.action === "write" ? t("flash.plan.write", { content: st.content, n: st.blocks.length })
 					: st.action === "erase" ? t("flash.plan.erase") : st.action === "keep" ? t("flash.plan.keep") : t("flash.plan.skip")))))));
@@ -3037,9 +3037,8 @@ function bundleView() {
 	// Après le bip: the Back to Original Firmware card asks for the manufacturer's file alone
 	if (S.toOriginal && vendor) {
 		const files = S.board?.codec?.sources?.join(", ");
-		return panel("Back to Original Firmware",
-			h("p", {}, `Select the manufacturer's firmware file for the ${S.radio.name}${files ? ` (${files}, or another version for this radio)` : ""}. `
-				+ "This page writes it back through the radio's update mode. The channels, contacts and calibration stored by the original firmware stay on the radio."),
+		return panel(t("flash.original.title"),
+			h("p", {}, `${t(files ? "flash.original.pick_files" : "flash.original.pick", { radio: S.radio.name, files })} ${t("flash.original.how")}`),
 			S.sim?.stock ? button(t("flash.sim.use_stock"), () => vendorRestoreFile({ name: "simulated-stock.bin", data: S.sim.stock }, status), { primary: true })
 				: filePicker(t("flash.codec.stock_pick"), ".bin,.zip", (f) => vendorRestoreFile(f, status).catch((e) => status.replaceChildren(failureNotice(e, f)))),
 			status);
