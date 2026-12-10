@@ -100,3 +100,5 @@ __attribute__((weak)) uint8_t ab_station_count(void) { return 0; }
 __attribute__((weak)) uint32_t ab_station_get(uint8_t i) { (void)i; return 0; }
 __attribute__((weak)) bool ab_station_add(uint32_t hz) { (void)hz; return false; }
 __attribute__((weak)) void ab_station_delete(uint8_t i) { (void)i; }
+__attribute__((weak)) uint8_t ab_pref_get(ab_pref_t p) { (void)p; return 0; }
+__attribute__((weak)) void ab_pref_set(ab_pref_t p, uint8_t v) { (void)p; (void)v; }

@@ -39,4 +39,14 @@ uint32_t ab_station_get(uint8_t i);
 bool ab_station_add(uint32_t hz);
 void ab_station_delete(uint8_t i);
 
+// Small settings of our screens (one byte each), kept with the rest
+typedef enum {
+	AB_PREF_THEME,			// the screens' color theme: 0 dark (default), 1 day, 2 night, 3 high contrast...
+	AB_PREF_SK1,			// our function on SK1's press, 0 = the radio's own assignment
+	AB_PREF_SK2,			// ... SK2's
+	AB_PREF_COUNT
+} ab_pref_t;
+uint8_t ab_pref_get(ab_pref_t p);
+void ab_pref_set(ab_pref_t p, uint8_t v);
+
 #endif
