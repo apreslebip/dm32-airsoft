@@ -134,6 +134,8 @@ static bool key(const input_event_t *ev)
 		else if (strcmp(t, "Puiss.") == 0)
 			radio_req_power(d);
 #if CONFIG_DMR
+		else if (strcmp(t, "Mode") == 0)
+			(void)ui_svc_mode(ui_view()->ch.mode == RADIO_MODE_DMR ? RADIO_MODE_FM : RADIO_MODE_DMR);
 		else if (strcmp(t, "A qui") == 0)
 			(void)ui_talk_step(d);
 #endif
@@ -147,6 +149,10 @@ static bool key(const input_event_t *ev)
 			ui_push(SCR_AB_PICKER, 0);
 		else if (strcmp(t, "Puiss.") == 0)
 			radio_req_power(1);
+#if CONFIG_DMR
+		else if (strcmp(t, "Mode") == 0)
+			(void)ui_svc_mode(ui_view()->ch.mode == RADIO_MODE_DMR ? RADIO_MODE_FM : RADIO_MODE_DMR);
+#endif
 		else if (strcmp(t, "A qui") == 0 || strcmp(t, "Interv.") == 0)
 			ui_push(SCR_AB_AQUI, 0);
 		else if (strcmp(t, "Nom") == 0)

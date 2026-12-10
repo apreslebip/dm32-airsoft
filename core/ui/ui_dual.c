@@ -573,8 +573,10 @@ void ui_dual_select(uint8_t pane)
 	d->back_to = UI_DUAL_NONE;	// the user's choice ends talk back
 	if (apply(pane)) {
 		state_save();
+#if !CONFIG_AB_UI	// FieldDM's home shows the PTT card large: no toast for it
 		ui_toast(pane ? TR(DUAL_TOAST_TALKING_ON_B, "Talking on B") :
 			TR(DUAL_TOAST_TALKING_ON_A, "Talking on A"));
+#endif
 	}
 }
 

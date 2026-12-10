@@ -2095,6 +2095,8 @@ void ui_app_init(void)
 {
 #if CONFIG_AB_UI
 	ab_theme_use(ab_pref_get(AB_PREF_THEME));	// our screens' colors, as kept
+	ui_svc_apply(UI_SET_KEY_TONES, 0);	// FieldDM: no key beeps, LEDs always dark
+	ui_svc_leds_dark(true);
 #endif
 #if CONFIG_DMR_ROAMING
 	roams_known = false;

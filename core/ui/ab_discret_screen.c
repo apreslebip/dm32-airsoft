@@ -70,8 +70,7 @@ void ab_discret_leave(void)
 		return;
 	on = false;
 	ui_svc_apply(UI_SET_KEY_TONES, key_tones);
-	ui_brightness_override(0);
-	ui_svc_leds_dark(false);
+	ui_brightness_override(0);	// key beeps and LEDs stay off: FieldDM keeps them off everywhere (ui_app_init)
 }
 
 static bool key(const input_event_t *ev)
