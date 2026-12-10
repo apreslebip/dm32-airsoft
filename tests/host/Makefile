@@ -885,8 +885,9 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 
 # Après le bip's screens (CONFIG_AB_UI): their flows, with the screens built in
 TESTS   += abFlowTest
-abFlowTest: abFlowTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
-	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abFlowTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
+# (with the side keys' key map, core/input/keyassign.c: a side key does what Touches set)
+abFlowTest: abFlowTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h) $(CORE)/input/keyassign.c
+	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abFlowTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) $(CORE)/input/keyassign.c -lz
 
 # Receiver sweeps (core/radio/sweep.c) and the Scope and Copy screens on them (CONFIG_SWEEP)
 TESTS   += abRfTest
@@ -901,6 +902,10 @@ abTeamTest: abTeamTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.
 TESTS   += abPosTest
 abPosTest: abPosTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
 	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abPosTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
+# The text of the ab screens: UTF-8 and the radio's Latin-1 drawn alike, accents folded where a font lacks them
+TESTS   += abTextTest
+abTextTest: abTextTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abTextTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
 TESTS   += abStoreTest
 abStoreTest: abStoreTest.c $(CORE)/ui/ab_store.c $(CORE)/ui/ab_store.h
 	$(CC) $(UIFLAGS) -I$(CORE)/ui -o $@ abStoreTest.c $(CORE)/ui/ab_store.c
@@ -948,7 +953,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel abStoreTest abTeamTest abPosTest
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel abStoreTest abTeamTest abPosTest abTextTest abFlowTest abRfTest
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -962,6 +967,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./abRfTest
 	./abTeamTest
 	./abPosTest
+	./abTextTest
 	./abStoreTest
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Touches on the radio: what a press of SK1 or SK2 does (Settings > Keys, core/input/keyassign.h). P1 switches between
-// the two keys (the simulator takes a press of the key itself), Up / Down or the knob move, OK assigns. Discret, Noter,
+// Touches on the radio: what a press of SK1 or SK2 does (Settings > Keys, core/input/keyassign.h), its long press the
+// same. A press of the key itself picks it (ab_key_first), as P1 does, Up / Down or the knob move, OK assigns. Discret, Noter,
 // Couper widget and Ecrire msg are ours (ab_keys.h), the others the radio's key assignment
 #include <stdio.h>
 #include "ab_keys.h"
@@ -41,7 +41,7 @@ static uint8_t current(void)
 		if (ours[i] == o)
 			return i;
 #if CONFIG_KEY_ASSIGN
-	int32_t v = ui_svc_setting_get(key_id());
+	int32_t v = ab_sk_shown(m.key);
 	for (uint8_t i = 0; i < AB_TOUCHES_FNS; i++)
 		if (fns[i] >= 0 && fns[i] == v)
 			return i;
@@ -81,18 +81,22 @@ static void assign(void)
 		ui_toast("Pas encore sur la radio");
 		return;
 	}
-	if (!ui_svc_setting_set(id, fn)) {
+	if (!ab_sk_radio(m.key, fn)) {
 		ui_toast("Pas de sauvegarde : réessayer");
 		return;
 	}
-	ui_apply_setting(id, fn);
-	ui_svc_apply(id, fn);
 	ab_sk_clear(m.key);
 	snprintf(toast, sizeof toast, "SK%u : %s", (unsigned)(m.key + 1u), ab_touches_fns[m.sel]);
 	ui_toast(toast);
 #else
 	ui_toast("Pas encore sur la radio");
 #endif
+}
+
+void ab_touches_pick(uint8_t k)
+{
+	if (k < board.side_key_count && k < 2)
+		m.key = k;
 }
 
 static bool key(const input_event_t *ev)

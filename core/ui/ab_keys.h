@@ -23,3 +23,10 @@ uint8_t ab_sk_get(uint8_t k);
 bool ab_sk_set(uint8_t k, uint8_t fn);
 // The key has the radio's assignment again (Touches set one): ours is dropped
 void ab_sk_clear(uint8_t k);
+// Give side key k the radio's function fn (KEYFN_*) on its press and its long press alike; false when it can't
+bool ab_sk_radio(uint8_t k, int32_t fn);
+// The radio's function side key k has, as Touches shows it: its press, or when Touches never set the key the
+// simulator's default (SK1 the board's own, Monitor on the DM-32; SK2 Scan, which ab_key_first runs); -1 none
+int32_t ab_sk_shown(uint8_t k);
+// Touches on top: side key k was pressed, it is now the key being set (ab_touches_screen.c)
+void ab_touches_pick(uint8_t k);

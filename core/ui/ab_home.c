@@ -268,6 +268,9 @@ static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
 static void bar_caps(const char *s, char *out, size_t n)
 {
 	static const char up[33] = "AAAAAA?CEEEEIIIIDNOOOOO?OUUUUY?S";	// U+00C0..U+00DF and U+00E0..U+00FF
+	char u8[AB_TEXT_MAX * 2];	// a label of the radio's own (Latin-1) as UTF-8 first
+	ab_text_utf8(s, u8, sizeof u8);
+	s = u8;
 	size_t o = 0;
 	while (*s && o + 3 < n) {
 		uint8_t c = (uint8_t)*s;

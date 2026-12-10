@@ -158,6 +158,10 @@ void ab_toast_text(const char *text, ab_ctx_t ctx)
 	// as the simulator's TOASTH: "Title · line" or "Title : line"; a refusal (its first words) is red with a cross
 	static const char *const refusals[] = { "Pas de", "Hors bande", "Verrouillé", "Rien sous A", "A est en FM",
 						"Message vide", "Cocher une liste", "Molette : canal FM", "Pas encore" };
+	// the radio's own toasts are its one-byte text (Latin-1, text alternates): as UTF-8 first, to cut and compare
+	char u8[96];
+	ab_text_utf8(text, u8, sizeof u8);
+	text = u8;
 	bool refused = false;
 	for (size_t i = 0; i < sizeof refusals / sizeof refusals[0]; i++)
 		if (strncmp(text, refusals[i], strlen(refusals[i])) == 0)
@@ -172,13 +176,13 @@ void ab_toast_text(const char *text, ab_ctx_t ctx)
 	size_t n = cut != NULL ? (size_t)(cut - text) : strlen(text);
 	if (n >= sizeof title)
 		n = sizeof title - 1;
+	while (n > 0 && ((uint8_t)text[n] & 0xC0u) == 0x80u)	// cut at a whole character
+		n--;
 	memcpy(title, text, n);
 	title[n] = '\0';
 	line[0] = '\0';
-	if (cut != NULL) {
-		strncpy(line, cut + skip, sizeof line - 1);
-		line[sizeof line - 1] = '\0';
-	}
+	if (cut != NULL)
+		ab_text_utf8(cut + skip, line, sizeof line);
 	ab_toast(title, line, ctx, refused);
 }
 

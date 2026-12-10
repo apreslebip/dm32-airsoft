@@ -5,6 +5,7 @@
 // layout unit is 1/64, and its flex layout hands out halves of it, so a layout computed the CSS way lands where the
 // browser puts it.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include "gfx.h"
 
@@ -43,6 +44,11 @@ int32_t ab_baseline_raw(const ab_font_t *f, int32_t top, int32_t lh);
 int32_t ab_baseline(const ab_font_t *f, int32_t top, int32_t lh);
 // The same for a line whose baseline sits above px below its top (a line box of several fonts, line_box())
 int32_t ab_baseline_at(int32_t top, int32_t above);
+// Text s is UTF-8 (our sources) or the radio's one-byte text (tools/i18n.py: the French catalog, codeplug names and
+// received messages are Latin-1, with font.h's glyph bytes and text alternates, drawn in their first form); a
+// character the fonts lack is drawn without its accent, else as '?'
+// s as UTF-8 into out (cap bytes with the terminator, cut at a whole character), returns its length
+size_t ab_text_utf8(const char *s, char *out, size_t cap);
 // Width of s with letter spacing ls (1/128 px each character), 1/128 px
 int32_t ab_text_width(const ab_font_t *f, const char *s, int32_t ls);
 // Draws s with its pen at x and its baseline at base (1/128 px), returns the pen after it

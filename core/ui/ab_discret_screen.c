@@ -3,10 +3,13 @@
 // The discreet mode on the radio: the backlight down to its lowest, the key beeps off and the LEDs dark
 // (ui_svc_leds_dark) while this screen is up; the radio goes on listening and PTT still transmits. Back held goes
 // Home without the screen seeing the key (ui_app_key), so Home has to call
-// ab_discret_leave(); Back here leaves too, so the radio is never left dark with no way out
+// ab_discret_leave(); Back here leaves too, so the radio is never left dark with no way out. While dark, a key only
+// lights the screen at the set brightness for WAKE_MS (ab_discret_wake, before any other use of the key), so the way
+// out can be read; then it goes dark again (ab_discret_tick)
 #include <stdio.h>
 #include <string.h>
 #include "ab_msg.h"
+#include "ab_hooks.h"
 #include "ab_home.h"
 #include "ab_pos.h"
 #include "config.h"
@@ -15,7 +18,11 @@
 #include "ui_screens.h"
 #include "ui_svc.h"
 
+#define WAKE_MS	1000u	// lit after a key
+
 static bool on;
+static bool lit;		// a key lit the screen: dark again WAKE_MS after the last key
+static uint32_t lit_ms;
 static int32_t key_tones;	// the key beeps setting before
 
 static void draw(void)
@@ -69,8 +76,41 @@ void ab_discret_leave(void)
 	if (!on)
 		return;
 	on = false;
+	lit = false;
 	ui_svc_apply(UI_SET_KEY_TONES, key_tones);
 	ui_brightness_override(0);	// key beeps and LEDs stay off: FieldDM keeps them off everywhere (ui_app_init)
+}
+
+bool ab_discret_wake(const input_event_t *ev)
+{
+	if (!ab_discret_up())
+		return false;
+	// PTT and the radio's live keys stay theirs and don't light the screen; Back held still goes Home
+	if (ev->action == ACT_PTT || ev->action == ACT_MONITOR || ev->action == ACT_TONE_BURST ||
+	    ev->action == ACT_EMERGENCY || ev->gesture == GESTURE_UP ||
+	    (ev->action == ACT_BACK && ev->gesture == GESTURE_LONG))
+		return false;
+	lit_ms = ui_st.now_ms;
+	if (lit)
+		return false;	// already lit: the key does what it does here
+	lit = true;
+	ui_brightness_override(0);	// the set brightness
+	ui_dirty();
+	return true;		// the wake key does nothing else
+}
+
+bool ab_discret_up(void)
+{
+	return on && ui_frame()->scr == SCR_AB_DISCRET;
+}
+
+void ab_discret_tick(uint32_t now_ms)
+{
+	if (!lit || now_ms - lit_ms < WAKE_MS)
+		return;
+	lit = false;
+	if (on)
+		ui_brightness_override(1);
 }
 
 static bool key(const input_event_t *ev)

@@ -19,6 +19,12 @@ bool ab_ptt_wanted(void);
 // Any key before the screen sees it, after the key lock: true when one of our functions took it (a side key set to
 // Discret, Noter, ...)
 bool ab_key_first(const input_event_t *ev);
+// Discreet mode on top (ab_discret_screen.c), any key before ab_key_first: while dark, lights the screen for a few
+// seconds and takes the key (true); PTT, the radio's live keys and Back held are left alone. ab_discret_tick, every UI
+// tick: dark again
+bool ab_discret_wake(const input_event_t *ev);
+bool ab_discret_up(void);	// the discreet screen is on top: a key on a dark backlight still reaches it
+void ab_discret_tick(uint32_t now_ms);
 // Home is drawn: whatever our screens changed for the moment goes back (backlight, beeps, A, PTT)
 void ab_home_reached(void);
 

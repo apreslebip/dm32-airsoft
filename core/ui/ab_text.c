@@ -3,6 +3,7 @@
 // Text and boxes drawn the way the web simulator's browser draws them (ab_text.h)
 #include <string.h>
 #include "ab_text.h"
+#include "font.h"
 
 // Whole pixel nearest to a 1/128 px position (Chrome's pixel snapping), halves up
 static inline int snap(int32_t v) { return (int)((v + 64) >> 7); }
@@ -41,24 +42,42 @@ static void blend_px(int x, int y, color_t fg, unsigned a)
 	gfx_pixel(x, y, a >= 15 ? fg : mix(fg, gfx_get_pixel(x, y), a));
 }
 
-// The next code point of UTF-8 s, *n its bytes (a broken sequence: one byte, '?')
-static uint32_t utf8(const char *s, int *n)
+// font.h's glyph bytes (0x80 on) as the characters they stand for (tools/i18n.py): ellipsis, dot, arrow, degree, share,
+// download, reply, up, down
+static const uint16_t glyph_cps[] = { 0x2026, 0x00B7, 0x2192, 0x00B0, 0x2912, 0x2913, 0x21A9, 0x2191, 0x2193 };
+
+// The next character of s and its bytes *n. Our sources are UTF-8, but the radio's text is one byte a character
+// (tools/i18n.py, codeplug.c): the French catalog, codeplug names and received messages are Latin-1, with font.h's glyph
+// bytes and text alternates. So a valid two- or three-byte UTF-8 sequence is one character, and any other byte is one
+// of its own: ASCII, a glyph byte or a Latin-1 letter. Text alternates ({longest|shorter}) draw their first form, as
+// gfx does: their marks and the other forms are 0, nothing drawn
+static uint32_t next_char(const char *s, int *n)
 {
 	const uint8_t *u = (const uint8_t *)s;
-	if (u[0] < 0x80) {
-		*n = 1;
-		return u[0];
+	*n = 1;
+	if (u[0] == (uint8_t)TEXT_ALT_NEXT[0]) {
+		while (u[*n] != '\0' && u[*n] != (uint8_t)TEXT_ALT_CLOSE[0])
+			(*n)++;
+		if (u[*n] != '\0')
+			(*n)++;
+		return 0;
 	}
-	if ((u[0] & 0xE0u) == 0xC0u && (u[1] & 0xC0u) == 0x80u) {
+	if (u[0] == (uint8_t)TEXT_ALT_OPEN[0] || u[0] == (uint8_t)TEXT_ALT_CLOSE[0])
+		return 0;
+	if (u[0] >= 0xC2u && u[0] <= 0xDFu && (u[1] & 0xC0u) == 0x80u) {
 		*n = 2;
 		return (uint32_t)(u[0] & 0x1Fu) << 6 | (u[1] & 0x3Fu);
 	}
 	if ((u[0] & 0xF0u) == 0xE0u && (u[1] & 0xC0u) == 0x80u && (u[2] & 0xC0u) == 0x80u) {
-		*n = 3;
-		return (uint32_t)(u[0] & 0x0Fu) << 12 | (uint32_t)(u[1] & 0x3Fu) << 6 | (u[2] & 0x3Fu);
+		uint32_t cp = (uint32_t)(u[0] & 0x0Fu) << 12 | (uint32_t)(u[1] & 0x3Fu) << 6 | (u[2] & 0x3Fu);
+		if (cp >= 0x800u) {
+			*n = 3;
+			return cp;
+		}
 	}
-	*n = 1;
-	return '?';
+	if (u[0] >= GLYPH_FIRST_EXTRA && u[0] < GLYPH_FIRST_EXTRA + sizeof glyph_cps / sizeof glyph_cps[0])
+		return glyph_cps[u[0] - GLYPH_FIRST_EXTRA];
+	return u[0];
 }
 
 // The glyph's slot among ab_font_cps, or -1
@@ -75,6 +94,52 @@ static int slot(uint32_t cp)
 			hi = mid - 1;
 	}
 	return -1;
+}
+
+// The slot cp is drawn with: its own, else a Latin-1 letter without its accent (font_fold: Á is A, ñ is n), the arrows
+// the fonts lack as the plain ones, '?' for the rest
+static int glyph_slot(uint32_t cp)
+{
+	int k = slot(cp);
+	if (k >= 0)
+		return k;
+	if (cp >= 0xA0u && cp <= 0xFFu)
+		k = slot((uint8_t)font_fold((char)cp));
+	else if (cp == 0x2912u)
+		k = slot(0x2191u);
+	else if (cp == 0x2913u)
+		k = slot(0x2193u);
+	else if (cp == 0x21A9u)
+		k = slot(0x2190u);
+	return k >= 0 ? k : slot('?');
+}
+
+size_t ab_text_utf8(const char *s, char *out, size_t cap)
+{
+	size_t o = 0;
+	while (*s && cap > 0) {
+		int n;
+		uint32_t cp = next_char(s, &n);
+		uint8_t b[3];
+		size_t k;
+		if (cp == 0)
+			k = 0;
+		else if (cp < 0x80u)
+			b[0] = (uint8_t)cp, k = 1;
+		else if (cp < 0x800u)
+			b[0] = (uint8_t)(0xC0u | cp >> 6), b[1] = (uint8_t)(0x80u | (cp & 0x3Fu)), k = 2;
+		else
+			b[0] = (uint8_t)(0xE0u | cp >> 12), b[1] = (uint8_t)(0x80u | (cp >> 6 & 0x3Fu)),
+			b[2] = (uint8_t)(0x80u | (cp & 0x3Fu)), k = 3;
+		if (o + k >= cap)
+			break;		// a whole character or none
+		memcpy(out + o, b, k);
+		o += k;
+		s += n;
+	}
+	if (cap > 0)
+		out[o] = '\0';
+	return o;
 }
 
 int32_t ab_baseline_at(int32_t top, int32_t above);
@@ -111,9 +176,9 @@ int32_t ab_text_width(const ab_font_t *f, const char *s, int32_t ls)
 	int32_t w = 0;
 	while (*s) {
 		int n;
-		(void)utf8(s, &n);
+		if (next_char(s, &n) != 0)
+			w += (int32_t)f->adv + ls * 32;
 		s += n;
-		w += (int32_t)f->adv + ls * 32;
 	}
 	return run_width(w);
 }
@@ -129,11 +194,11 @@ int32_t ab_text(const ab_font_t *f, int32_t x0, int32_t base, const char *s, col
 			tone = ab_tones[i].lut;
 	while (*s) {
 		int n;
-		uint32_t cp = utf8(s, &n);
+		uint32_t cp = next_char(s, &n);
 		s += n;
-		int k = slot(cp);
-		if (k < 0)
-			k = slot('?');
+		if (cp == 0)
+			continue;
+		int k = glyph_slot(cp);
 		// the pen's whole pixel and the nearest drawn phase (a phase past the last is the next pixel's first)
 		int32_t px = x >> 12;
 		int ph = (int)(((x & 4095) * f->phases + 2048) >> 12);
@@ -258,8 +323,7 @@ int32_t ab_text_fit(const ab_font_t *f, int32_t x, int32_t base, const char *s, 
 	int32_t w = 0;
 	while (s[n] != '\0' && n + 4 < sizeof buf) {
 		int k;
-		(void)utf8(s + n, &k);
-		int32_t cw = (int32_t)f->adv / 32 + ls;
+		int32_t cw = next_char(s + n, &k) != 0 ? (int32_t)f->adv / 32 + ls : 0;
 		if (w + cw > room)
 			break;
 		w += cw;
