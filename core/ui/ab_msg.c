@@ -28,15 +28,15 @@ static void chevron(int32_t x, int32_t base, color_t c)
 // ↙ (received) or ↗ (sent), the 16 px bold arrows, in an 18 x 16 box at x, top
 static void arrow(int32_t x, int32_t top, bool in, color_t c)
 {
-	int px = (int)((x + 64) / 128) + 5, py = (int)((top + 64) / 128) + 3;
-	for (int i = 0; i < 8; i++)	// the shaft, 2 px thick, from the top right to the bottom left
-		gfx_fill(px + 7 - i, py + i, 2, 1, c);
-	if (in) {			// the head at the bottom left
-		gfx_fill(px, py + 3, 2, 6, c);
-		gfx_fill(px, py + 7, 6, 2, c);
-	} else {			// at the top right
-		gfx_fill(px + 3, py, 6, 2, c);
-		gfx_fill(px + 7, py, 2, 6, c);
+	// ↙ as the simulator's 16 px bold glyph draws it, 7 x 7: a short shaft from the top right into a 5 x 4 head at the
+	// bottom left; ↗ is the same turned half a turn
+	static const uint8_t from[7] = { 5, 4, 3, 0, 0, 0, 0 }, to[7] = { 6, 6, 5, 5, 4, 4, 4 };
+	int px = (int)((x + 64) / 128) + 5, py = (int)((top + 64) / 128) + 6;
+	for (int r = 0; r < 7; r++) {
+		if (in)
+			gfx_fill(px + from[r], py + r, to[r] - from[r] + 1, 1, c);
+		else
+			gfx_fill(px + 6 - to[r], py + 6 - r, to[r] - from[r] + 1, 1, c);
 	}
 }
 
@@ -184,29 +184,31 @@ void ab_msgs_draw(const ab_msgs_t *m)
 		const char *s = "Aucun message";
 		ab_text(f, ab_center(P(220) - ab_text_width(f, s, 0)), ab_baseline(f, P(157.25), LH_HINT), s, AB_SUB, 0);
 	}
-	// .msg: the rows share 46..286 equally, a 1 px rule under each but the last; the arrow in an 18 px column, then
-	// the name and the age on the left and the text against the right edge, cut with an ellipsis
-	int32_t y = P(46);
+	// .msg: the rows share 46..286 equally, a 1 px rule under each but the last; the arrow in an 18 px column, centered,
+	// then two lines centered together: the name (cut with an ellipsis) and the age against the right edge, and under
+	// them the text, cut with an ellipsis
+	// each row its 1 px rule (the last none) in an equal share: 240 px + the rule the last doesn't have
+	int32_t step = m->n ? (P(240) + P(1)) / m->n : 0;
 	for (int i = 0; i < m->n; i++) {
 		const ab_msg_row_t *r = &m->row[i];
 		bool last = i == m->n - 1;
-		int32_t h = last ? P(286) - y : P(240) / m->n, inner = h - (last ? 0 : P(1));
+		int32_t y = P(46) + i * step, h = step, inner = h - P(1);
 		if (i == m->sel)
 			ab_box(0, y, P(220), inner, 3, 1, ab_sel_frame(AB_CTX_APPS), ab_sel_fill(AB_CTX_APPS), true);
 		if (!last)
 			ab_fill(0, y + h - P(1), P(220), P(1), AB_LN);
 		arrow(P(6), y + ab_center(inner - P(16)), r->in, r->in ? AB_GREEN : AB_SUB);
-		int32_t lt = y + ab_center(inner - P(18.797)), base = ab_baseline(f, lt, LH14);
-		int32_t x = ab_text_fit(f, P(30), base, r->name, AB_TX, 0, P(130));
-		x = ab_text(f, x + P(6), base, r->age, AB_SUB, 0);
-		int32_t tb = ab_baseline(f, lt + P(2), LH14);
-		int32_t tw = ab_text_width(f, r->text, 0);
-		color_t tc = r->in ? AB_TX : AB_SUB;
-		if (P(214) - tw >= x)
-			ab_text(f, P(214) - tw, tb, r->text, tc, 0);
-		else
-			ab_text_fit(f, x, tb, r->text, tc, 0, P(214));
-		y += h;
+		int32_t lt = y + ab_center(inner - 2 * LH14 - P(2)), base = ab_baseline(f, lt, LH14);	// two lines, 2 px between (.mb p)
+		int32_t aw = ab_text_width(f, r->age, 0);
+		ab_text(f, P(214) - aw, base, r->age, AB_SUB, 0);
+		int32_t nx = P(30);
+		if (r->card) {
+			// the card the message came in on: its letter outlined (.lt, 16 px, 6 px in), then " · " and the name
+			ab_letter(P(36), lt, P(16), LH14, r->card, card_color(r->card), false);
+			nx = ab_text(f, P(56), base, " · ", AB_TX, 0);
+		}
+		ab_text_fit(f, nx, base, r->name, AB_TX, 0, P(214) - aw - P(6));
+		ab_text_fit(f, P(30), ab_baseline(f, lt + LH14 + P(2), LH14), r->text, r->in ? AB_TX : AB_SUB, 0, P(214));
 	}
 	ab_bar_item_t it[2] = { { m->del_key, "Effacer", 0, false }, { "⌂", "Retour", 0, true } };
 	ab_bar(it, 2);

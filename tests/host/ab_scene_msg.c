@@ -135,3 +135,24 @@ void abs_discret_a(void)
 	set(m.watch.post, " seul");
 	ab_discret_draw(&m);
 }
+
+// SIM msgs_cards {"v": "msgs", "sel": 1, "msgs": [{"d": "Reçu · A · Ines", "t": "EN POSITION", "a": "0 min", "r": 1}, {"d": "Reçu · B · HAUTE", "t": "AU DEPART", "a": "1 min", "r": 1}, {"d": "Envoyé · Golf", "t": "RAS", "a": "5 min"}]}
+void abs_msgs_cards(void)
+{
+	static ab_msgs_t m;
+	memset(&m, 0, sizeof m);
+	m.n = 3;
+	m.sel = 1;
+	static const struct { bool in; char card; const char *name, *age, *text; } r[3] = {
+		{ true, 'A', "Ines", "0 min", "EN POSITION" }, { true, 'B', "HAUTE", "1 min", "AU DEPART" },
+		{ false, 0, "Golf", "5 min", "RAS" } };
+	for (int i = 0; i < 3; i++) {
+		m.row[i].in = r[i].in;
+		m.row[i].card = r[i].card;
+		set(m.row[i].name, r[i].name);
+		set(m.row[i].age, r[i].age);
+		set(m.row[i].text, r[i].text);
+	}
+	set(m.del_key, "*");
+	ab_msgs_draw(&m);
+}

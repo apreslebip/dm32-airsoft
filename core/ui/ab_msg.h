@@ -37,6 +37,7 @@ typedef struct {
 
 typedef struct {
 	bool in;			// received (↙ green), else sent (↗)
+	char card;			// the card it came in on or went out from ('A', 'B'), 0 = none shown
 	char name[AB_TEXT_MAX];
 	char age[12];
 	char text[AB_MSG_LEN * 2 + 1];
@@ -82,11 +83,14 @@ void ab_msg_dest_preset(uint32_t id, bool group, const char *name);
 #define AB_SENT_MAX	8
 typedef struct {
 	uint32_t ms;
+	char card;			// the card it went out from
 	char name[AB_TEXT_MAX];
 	char text[AB_MSG_LEN * 2 + 1];
 } ab_sent_t;
 uint8_t ab_msg_sent_count(void);
 const ab_sent_t *ab_msg_sent(uint8_t i);
+// Every view (ab_view_tick): a message just received takes the card it came in on (B when dual watch heard it on B)
+void ab_msg_cards_tick(void);
 void ab_msg_sent_delete(uint8_t i);
 void ab_msg_sent_clear(void);
 bool ab_msg_send(void);		// sends ab_msg_text to ab_msg_to; a toast either way; true: sent

@@ -155,6 +155,7 @@ void ab_view_tick(const radio_view_t *v, uint32_t now_ms)
 #endif
 	ab_team_from_view(v, card, now_ms);
 	ab_ptt_sync();
+	ab_msg_cards_tick();
 	// Equipe and Fiche show the age of the positions: drawn again once a second
 	static uint32_t aged;
 	uint8_t scr = ui_frame()->scr;

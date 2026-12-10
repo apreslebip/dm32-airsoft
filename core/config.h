@@ -254,6 +254,16 @@
 #ifndef CONFIG_AB_UI
 #define CONFIG_AB_UI			0
 #endif
+// The firmware's name on the radio (start-up screen, About), in two parts: the first drawn in the accent color. Après
+// le bip's build is FieldDM; the image keeps "RadioFoundry" as the mark the install page recognizes it by
+#if CONFIG_AB_UI
+#define FW_NAME_A			"Field"
+#define FW_NAME_B			"DM"
+#else
+#define FW_NAME_A			"Radio"
+#define FW_NAME_B			"Foundry"
+#endif
+#define FW_NAME				FW_NAME_A FW_NAME_B
 #ifndef CONFIG_KEY_ASSIGN
 #define CONFIG_KEY_ASSIGN		1
 #endif

@@ -906,13 +906,14 @@ static void draw_mark(int cx, int cy, int r)
 	}
 }
 
-// The wordmark: "Radio" in the accent color, "Foundry" in the text color, centered; returns its height
+// The wordmark: its first part ("Radio") in the accent color, the second ("Foundry") in the text color, centered;
+// returns its height (FW_NAME_A, FW_NAME_B: config.h)
 static int draw_wordmark(const font_t *f, int y)
 {
-	int w1 = gfx_text_width(f, "Radio") + 1, w = w1 + gfx_text_width(f, "Foundry");
+	int w1 = gfx_text_width(f, FW_NAME_A) + 1, w = w1 + gfx_text_width(f, FW_NAME_B);
 	int x = (gfx_width() - w) / 2;
-	gfx_text(f, x, y, "Radio", gfx_bpp() == 1 ? ui_col.fg : AMBER);
-	gfx_text(f, x + w1, y, "Foundry", ui_col.fg);
+	gfx_text(f, x, y, FW_NAME_A, gfx_bpp() == 1 ? ui_col.fg : AMBER);
+	gfx_text(f, x + w1, y, FW_NAME_B, ui_col.fg);
 	return f->h;
 }
 
@@ -922,7 +923,7 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 	const ui_layout_t *L = &ui_layout;
 	gfx_clear(ui_col.bg);
 
-	const char *word = "RadioFoundry";
+	const char *word = FW_NAME;
 	const font_t *wf = gfx_text_width(L->large, word) <= w - 4 ? L->large :
 		gfx_text_width(L->medium, word) <= w - 4 ? L->medium : L->small;
 	// The owner's lines (the CPS boot text): as large as fits, never dropped
@@ -992,8 +993,8 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 		int sw = side_w, ww = gfx_text_width(wf, word);
 		int x0 = (w - sw - ww) / 2, row_h = 2 * side_r > wf->h ? 2 * side_r : wf->h;
 		draw_mark(x0 + (sw - 4) / 2, y + row_h / 2, side_r);
-		gfx_text(wf, x0 + sw, y + (row_h - wf->h) / 2, "Radio", gfx_bpp() == 1 ? ui_col.fg : AMBER);
-		gfx_text(wf, x0 + sw + gfx_text_width(wf, "Radio") + 1, y + (row_h - wf->h) / 2, "Foundry", ui_col.fg);
+		gfx_text(wf, x0 + sw, y + (row_h - wf->h) / 2, FW_NAME_A, gfx_bpp() == 1 ? ui_col.fg : AMBER);
+		gfx_text(wf, x0 + sw + gfx_text_width(wf, FW_NAME_A) + 1, y + (row_h - wf->h) / 2, FW_NAME_B, ui_col.fg);
 		y += row_h;
 	} else
 		y += draw_wordmark(wf, y);

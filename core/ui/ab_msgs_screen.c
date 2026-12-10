@@ -63,6 +63,61 @@ static void age(char *out, size_t n, uint32_t ms)
 		snprintf(out, n, "%lu h", (unsigned long)(min / 60u));
 }
 
+// The card each received message came in on: the inbox doesn't keep it, so it is noted when the message arrives, by
+// its sender and text (the inbox's order changes as messages come and go). Notes for messages gone are reused
+#define CARDS_MAX	16
+static struct { uint32_t src, hash; char card; } cards[CARDS_MAX];
+static uint8_t cards_next;
+static uint16_t seen_n;
+
+static uint32_t text_hash(const char *t)
+{
+	uint32_t h = 2166136261u;
+	for (; *t; t++)
+		h = (h ^ (uint8_t)*t) * 16777619u;
+	return h;
+}
+
+static char card_of(const ui_msg_t *msg)
+{
+	uint32_t hsh = text_hash(msg->text);
+	for (int i = 0; i < CARDS_MAX; i++)
+		if (cards[i].card && cards[i].src == msg->src && cards[i].hash == hsh)
+			return cards[i].card;
+	return 'A';
+}
+
+void ab_msg_cards_tick(void)
+{
+	uint16_t n = ui_svc_msg_count();
+	if (n <= seen_n) {
+		seen_n = n;
+		return;
+	}
+	char card = 'A';
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on)
+		card = (ui_st.dual.rx != UI_DUAL_NONE ? ui_st.dual.rx : ui_st.dual.sel) ? 'B' : 'A';
+#endif
+	// the unread ones not noted yet are the new ones
+	for (uint16_t i = 0; i < n; i++) {
+		static ui_msg_t msg;
+		if (!ui_svc_msg_get(i, &msg) || msg.sent || !msg.unread)
+			continue;
+		uint32_t hsh = text_hash(msg.text);
+		bool known = false;
+		for (int k = 0; k < CARDS_MAX && !known; k++)
+			known = cards[k].card && cards[k].src == msg.src && cards[k].hash == hsh;
+		if (known)
+			continue;
+		cards[cards_next].src = msg.src;
+		cards[cards_next].hash = hsh;
+		cards[cards_next].card = card;
+		cards_next = (uint8_t)((cards_next + 1u) % CARDS_MAX);
+	}
+	seen_n = n;
+}
+
 static void draw(void)
 {
 	static ab_msgs_t m;
@@ -88,10 +143,12 @@ static void draw(void)
 			else
 				snprintf(row->name, sizeof row->name, "%lu", (unsigned long)msg.src);
 			cpy(row->text, sizeof row->text, msg.text);
+			row->card = card_of(&msg);
 			if (r == sel && msg.unread)
 				ui_svc_msg_read(e->i);
 		} else {
 			const ab_sent_t *s = ab_msg_sent((uint8_t)e->i);
+			row->card = s->card;
 			snprintf(row->name, sizeof row->name, "%s", s->name);
 			snprintf(row->text, sizeof row->text, "%s", s->text);
 		}

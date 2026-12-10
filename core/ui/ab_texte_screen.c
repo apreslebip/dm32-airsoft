@@ -165,6 +165,7 @@ bool ab_msg_send(void)
 	memmove(&sent[1], &sent[0], (size_t)sent_n * sizeof sent[0]);
 	sent_n++;
 	sent[0].ms = hal_millis();
+	sent[0].card = card();
 	snprintf(sent[0].name, sizeof sent[0].name, "%s", ab_msg_to.name);
 	snprintf(sent[0].text, sizeof sent[0].text, "%s", ab_msg_text);
 	snprintf(msg, sizeof msg, "Message envoyé : %s", ab_msg_to.name);
