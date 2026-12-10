@@ -8259,6 +8259,7 @@ static const ui_scr_def_t cpf_screen = {
 };
 
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+#if CONFIG_AB_UI
 	[SCR_AB_TILES] = &ab_tiles_screen, [SCR_AB_APPS] = &ab_apps_screen,
 	[SCR_AB_LISTES] = &ab_listes_screen,
 	[SCR_AB_NOTES] = &ab_notes_screen,
@@ -8291,6 +8292,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_AB_ENVOI] = &ab_envoi_screen,
 	[SCR_AB_FM] = &ab_fm_screen,
 	[SCR_AB_NF] = &ab_nf_screen,
+#endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,
 	[SCR_MESSAGES] = &messages_screen, [SCR_MESSAGE] = &message_screen, [SCR_COMPOSE] = &compose_screen,

@@ -1108,6 +1108,14 @@ bool ui_svc_zone_edit(const zone_op_t *op)
 }
 
 uint32_t codeplug_dmr_id(void) { return 9996543; }
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { snprintf(out, CODEPLUG_NAME_LEN + 1, "SIM RADIO"); }
+// The settings the radio task keeps (power save on the Après le bip Energy screen)
+static radio_settings_t sim_radio_settings;
+void radio_get_settings(radio_settings_t *s) { *s = sim_radio_settings; }
+void radio_set_settings(const radio_settings_t *s) { sim_radio_settings = *s; }
+// The backlight override of the discreet mode (ui.c, not built here)
+static uint8_t sim_brightness_override;
+void ui_brightness_override(uint8_t pct) { sim_brightness_override = pct; }
 
 // Contacts the contact editor saved (ui_svc_write_contact): at the numbers past the built-in ones
 #define SIM_CONTACT_EDITS	4

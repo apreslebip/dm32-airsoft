@@ -38,7 +38,11 @@ static void identity(void)
 	static char text[AB_INFO_MAX];
 	char name[CODEPLUG_NAME_LEN + 1];
 	codeplug_radio_name(name);
+#if CONFIG_DMR
 	uint32_t id = codeplug_dmr_id();
+#else
+	uint32_t id = 0;	// an FM-only build stores no DMR ID
+#endif
 	if (id == 0)
 		snprintf(text, sizeof text, "%s%sPas d'ID DMR", name, name[0] ? " · " : "");
 	else

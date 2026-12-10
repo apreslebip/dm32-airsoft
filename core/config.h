@@ -248,6 +248,9 @@
 #ifndef CONFIG_DUAL_WATCH
 #define CONFIG_DUAL_WATCH		CONFIG_SCAN
 #endif
+#ifndef CONFIG_AB_UI
+#define CONFIG_AB_UI			0
+#endif
 #ifndef CONFIG_KEY_ASSIGN
 #define CONFIG_KEY_ASSIGN		1
 #endif

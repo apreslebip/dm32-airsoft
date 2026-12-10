@@ -24,8 +24,12 @@
 #define SAFE_H			(PANEL_H - CONFIG_DISPLAY_INSET_TOP - CONFIG_DISPLAY_INSET_BOTTOM)
 #if GFX_FB_SAFE_AREA
 // config.mk sizes the frame buffer from the same insets; this catches the two drifting apart
+#if CONFIG_AB_UI
 // Après le bip: 256 colors, a byte a pixel, so the anti-aliased text keeps its blends (16 colors ran out of them)
 _Static_assert(SAFE_W * SAFE_H <= GFX_FB_BYTES, "the safe area's frame buffer exceeds GFX_FB_BYTES");
+#else
+_Static_assert((SAFE_W + 1u) / 2u * SAFE_H <= GFX_FB_BYTES, "the safe area's frame buffer exceeds GFX_FB_BYTES");
+#endif
 #endif
 
 static bool ready;
@@ -100,8 +104,13 @@ static void flush(const void *fb, const uint16_t *palette, uint16_t y0, uint16_t
 		return;
 	}
 #if GFX_FB_SAFE_AREA
+#if CONFIG_AB_UI
 	st7789_write_window_indexed8(&panel, (const uint8_t *)fb, palette, CONFIG_DISPLAY_INSET_LEFT,
 				     CONFIG_DISPLAY_INSET_TOP, SAFE_W, y0, y1);
+#else
+	st7789_write_window_indexed(&panel, (const uint8_t *)fb, palette, CONFIG_DISPLAY_INSET_LEFT,
+				    CONFIG_DISPLAY_INSET_TOP, SAFE_W, y0, y1);
+#endif
 #else
 	st7789_write_rows_indexed(&panel, (const uint8_t *)fb, palette, y0, y1);
 #endif
@@ -128,7 +137,7 @@ const hal_display_t dm32_display = {
 	.inset_left = CONFIG_DISPLAY_INSET_LEFT, .inset_right = CONFIG_DISPLAY_INSET_RIGHT,
 	.width = PANEL_W,
 	.height = PANEL_H,
-	.bpp = 8,
+	.bpp = CONFIG_AB_UI ? 8 : 4,
 #if GFX_FB_SAFE_AREA
 	.fb_safe_area = true,
 	.fill_insets = fill_insets,

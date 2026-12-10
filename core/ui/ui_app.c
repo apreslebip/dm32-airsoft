@@ -18,10 +18,12 @@
 #include "ui_nav.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
+#if CONFIG_AB_UI
 #include "ab_ds.h"
 #include "ab_home_radio.h"
 #include "ab_msg.h"
 #include "ab_fm.h"
+#endif
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
 #include "i18n.h"
@@ -1155,6 +1157,7 @@ bool ui_talk_step(int dir)
 }
 #endif
 
+#if CONFIG_AB_UI
 // Après le bip: Home's keys as the simulator's grammar has them (dm32/index.html, "Grammaire des touches"): P1 acts on
 // what the screen shows (reads the waiting message, or the active card's settings), P2 opens the menu, OK the choice of
 // what sits under A, Up / Down go from one card to the other, the knob changes the active card's value (the DMR
@@ -1212,11 +1215,14 @@ static bool ab_home_key(const input_event_t *ev)
 		return false;
 	}
 }
+#endif
 
 bool ui_home_key(const input_event_t *ev)
 {
+#if CONFIG_AB_UI
 	if (ab_home_key(ev))
 		return true;
+#endif
 #if CONFIG_DUAL_WATCH
 	if (ui_dual_home_key(ev))
 		return true;
@@ -1351,6 +1357,9 @@ bool ui_home_key(const input_event_t *ev)
 // Après le bip: Home as the web simulator draws it (ab_home.c); the radio's own call screens and banners stay theirs
 void ui_home_draw(void)
 {
+#if !CONFIG_AB_UI
+	ui_draw_home(view, &ui_st);
+#else
 	// Home, whatever the way (Back held skips the screens' keys): the backlight, the beeps and A come back
 	ab_discret_leave();
 	ab_fm_leave();
@@ -1368,6 +1377,7 @@ void ui_home_draw(void)
 	static ab_home_t m;
 	ab_home_from_view(view, &ui_st, &m);
 	ab_home_draw(&m);
+#endif
 }
 
 // --- Quick settings (information-architecture.md 5) ---
@@ -2487,7 +2497,7 @@ void ui_app_key(const input_event_t *ev)
 	const ui_scr_def_t *d = ui_scr[stack[sp].scr];
 	if (ev->action == ACT_QUICK && ev->gesture == GESTURE_PRESS && stack[sp].scr != SCR_QUICK &&
 			stack[sp].scr != SCR_DIAG && stack[sp].scr != SCR_HOME && !typing &&
-			strncmp(d->name, "ab-", 3) != 0 &&	// our screens use * themselves (erase)
+			(!CONFIG_AB_UI || strncmp(d->name, "ab-", 3) != 0) &&	// our screens use * themselves (erase)
 			!ON_BL_TEST()) {	// * steps the rate in the backlight tests
 		ui_push(SCR_QUICK, 0);
 		return;
@@ -2978,9 +2988,11 @@ static void draw_screen(void)
 		list_draw(d);
 	// Après le bip: the screens drawn the simulator's way (Home, "ab-...") show a toast as the simulator does, over
 	// the screen; the radio's own screens keep theirs in their hint row
+#if CONFIG_AB_UI
 	bool ours = stack[sp].scr == SCR_HOME || (d->name != NULL && strncmp(d->name, "ab-", 3) == 0);
 	if (ours && ui_st.toast != NULL && ui_st.toast[0] != '\0')
 		ab_toast_text(ui_st.toast, stack[sp].scr == SCR_HOME || stack[sp].scr == SCR_AB_TILES ? AB_CTX_A : AB_CTX_APPS);
+#endif
 }
 
 static const char *focus_label(void)

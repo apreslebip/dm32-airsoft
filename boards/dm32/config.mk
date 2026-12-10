@@ -26,9 +26,14 @@ CONFIG_DISPLAY_INSET_BOTTOM ?= 5
 # own memory keeps their background. It is worked out here rather than written in board.mk because board.mk is read
 # before this file, so a fixed number there fitted only the default insets: larger ones wasted RAM and smaller ones
 # failed display_dm32.c's build-time check. tools/boards.py reads the number from MCU_DEFS, so it must be a literal
-# Après le bip: a byte a pixel (256 colors, display_dm32.c), 68,200 B at the defaults
+# Après le bip's screens (CONFIG_AB_UI): a byte a pixel (256 colors, display_dm32.c), 68,200 B at the defaults
+ifeq ($(CONFIG_AB_UI),y)
 DM32_FB_BYTES := $(shell echo $$(( (240 - $(CONFIG_DISPLAY_INSET_LEFT) - $(CONFIG_DISPLAY_INSET_RIGHT)) * \
 	(320 - $(CONFIG_DISPLAY_INSET_TOP) - $(CONFIG_DISPLAY_INSET_BOTTOM)) )))
+else
+DM32_FB_BYTES := $(shell echo $$(( (240 - $(CONFIG_DISPLAY_INSET_LEFT) - $(CONFIG_DISPLAY_INSET_RIGHT) + 1) / 2 * \
+	(320 - $(CONFIG_DISPLAY_INSET_TOP) - $(CONFIG_DISPLAY_INSET_BOTTOM)) )))
+endif
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
 # USRP voice over UDP: received audio alone is 352 B every 20 ms (about 17.6 KB/s before PPP, IP and UDP headers),
 # more than the programming cable's 115200 baud PPP link carries (about 11.5 KB/s each way)

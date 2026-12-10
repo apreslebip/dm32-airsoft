@@ -156,6 +156,7 @@ void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m)
 	}
 }
 
+#if CONFIG_DMR
 // Bearing to the 8 points of the compass, French initials (O for west)
 static const char *compass(uint16_t deg)
 {
@@ -163,7 +164,9 @@ static const char *compass(uint16_t deg)
 	return pts[((deg + 22u) % 360u) / 45u];
 }
 
-static uint32_t rx_src, rx_since;	// the call on the receive screen, and when it came up
+static uint32_t rx_since;		// when the call on the receive screen came up
+#endif
+static uint32_t rx_src;			// the call on the receive screen
 
 bool ab_call_from_view(const radio_view_t *v, const ui_state_t *s, ab_call_t *c)
 {
