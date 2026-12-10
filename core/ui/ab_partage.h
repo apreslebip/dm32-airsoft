@@ -14,8 +14,17 @@ typedef struct {
 } ab_partage_t;
 
 void ab_partage_draw(const ab_partage_t *m);
-// A qui ?: the three ways, sel the one selected
-void ab_partage2_draw(const char *quoi, uint8_t sel);
+// A channel as A qui ? shows it in its card: the list, the channel, its frequency, its mode ("DMR", "FM"); name
+// empty: no channel there (B without the dual watch)
+typedef struct {
+	char list[AB_TEXT_MAX];
+	char name[AB_TEXT_MAX];
+	uint32_t hz;
+	char mode[8];
+} ab_partage_ch_t;
+
+// A qui ?: what goes, then three cards (A, B, the two), sel the one selected
+void ab_partage2_draw(const char *quoi, const ab_partage_ch_t *a, const ab_partage_ch_t *b, uint8_t sel);
 // The summary and the key that sends (key: "PTT" as the simulator, "OK" where the radio keeps PTT for the voice)
 void ab_partage3_draw(const char *quoi, const char *qui, const char *key);
 // Sending: what, to whom, how far, and the line under the bar ("2 / 3")

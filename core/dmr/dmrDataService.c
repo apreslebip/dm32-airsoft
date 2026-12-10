@@ -361,7 +361,7 @@ static struct
 	volatile uint8_t state;				// dmr_req_state_t
 	bool stamped;						// since holds the first tick that saw it queued
 	bool group;
-	uint8_t length;
+	uint16_t length;
 	uint16_t srcPort;
 	uint16_t dstPort;
 	uint32_t dst;
@@ -3059,7 +3059,7 @@ bool dmr_data_send_udp(uint32_t dst, bool group, uint16_t src_port, uint16_t dst
 		udpReq.group = group;
 		udpReq.srcPort = src_port;
 		udpReq.dstPort = dst_port;
-		udpReq.length = (uint8_t)len;
+		udpReq.length = (uint16_t)len;
 		memcpy(udpReq.data, payload, len);
 		udpReq.stamped = false;
 		// udpTick reads the fields without the lock once it sees QUEUED: the compiler must not move these stores
@@ -3075,6 +3075,20 @@ bool dmr_data_send_udp(uint32_t dst, bool group, uint16_t src_port, uint16_t dst
 dmr_req_state_t dmr_data_udp_state(void)
 {
 	return (dmr_req_state_t)udpReq.state;
+}
+
+bool dmr_data_udp_cancel(void)
+{
+	bool ok = false;
+
+	lock();
+	if (udpReq.state == DMR_REQ_QUEUED)
+	{
+		udpReq.state = DMR_REQ_FAILED;
+		ok = true;
+	}
+	unlock();
+	return ok;
 }
 #endif
 

@@ -44,6 +44,43 @@ static void digits(const ab_nf_t *m, color_t k)
 	ab_text(f, x + P(1), base, "00", AB_SUB, 0);
 }
 
+// .card.on .big.nmf (CARD() in .nmw: margin 4px 4px 0, height 73.8): .hd 5 px in with its filled letter, the name
+// (letter-spacing -1px, overflow hidden at 203) and .cur, 3 x 36 px 3 px after it. A name too long for the card shows
+// its end, so the cursor stays in sight
+int32_t ab_name_card(int32_t y, char card, const char *head, const char *name)
+{
+	const ab_font_t *f = &ab_font_r14, *fbig = &ab_font_b40;
+	color_t k = abf_card_color(card);
+	int32_t top = y + P(4), hd = top + P(5), lt = hd + P(19.797);
+	ab_box(P(4), top, P(212), P(73.797), 3, 1, k, AB_SUR, true);
+	abf_chip(P(11), hd, P(16), f, card, true, P(2));
+	if (head[0])
+		ab_text(f, P(31), ab_baseline(f, hd + P(0.6), LH14), head, AB_SUB, 0);
+	const char *s = name;
+	while (*s && ab_text_width(fbig, s, -P(1)) > P(190)) {
+		s++;
+		while (((uint8_t)*s & 0xC0u) == 0x80u)	// a whole character at a time (UTF-8)
+			s++;
+	}
+	int32_t x = ab_text(fbig, P(10), ab_baseline(fbig, lt, P(42)), s, AB_TX, -P(1));
+	ab_fill(x + P(3), lt + P(3), P(3), P(36), k);
+	return top + P(73.797);
+}
+
+// .hint (padding 3px 5px) .kp: a grid of three columns 210 px wide, their gaps equal (5, 72.2, 147.8)
+void ab_keypad(int32_t top, bool erase)
+{
+	const ab_font_t *f = &ab_font_r14;
+	static const char *const kp[9] = { "2 ABC", "3 DEF", "4 GHI", "5 JKL", "6 MNO", "7 PQRS", "8 TUV", "9 WXYZ",
+					   "0 espace" };
+	static const int32_t cx[3] = { P(5), P(72.19), P(147.78) };
+	int32_t y = top + P(3);
+	for (int i = 0; i < 9; i++)
+		ab_text(f, cx[i % 3], ab_baseline(f, y + ABF_LH_HINT * (i / 3), ABF_LH_HINT), kp[i], AB_SUB, 0);
+	if (erase)
+		ab_text(f, P(5), ab_baseline(f, y + ABF_LH_HINT * 4, ABF_LH_HINT), "* effacer", AB_SUB, 0);
+}
+
 // .bt: a choice in a box, its words over a line, the key that picks it on the right
 static void bt(int32_t y, bool sel, color_t k, const char *title, const char *line, const char *key)
 {
@@ -106,17 +143,7 @@ void ab_nf_draw(const ab_nf_t *m)
 		ab_bar_item_t it[1] = { { "⌂", "Retour", 0, true } };
 		ab_bar(it, 1);
 	} else if (m->step == 3) {
-		ab_text(f, P(5), ab_baseline(f, P(124.66), LH14), "Nom ?", AB_TX, 0);
-		ab_box(P(4), P(147.45), P(212), P(25.19), 3, 1, k, AB_BG, false);
-		int32_t base = ab_baseline(fb, P(150.45), ABF_LH16);
-		int32_t x = ab_text(fb, P(11), base, m->name, AB_TX, 0);
-		ab_text(fb, x, base, "|", k, 0);
-		static const char *const kp[9] = { "2 ABC", "3 DEF", "4 GHI", "5 JKL", "6 MNO", "7 PQRS", "8 TUV",
-						   "9 WXYZ", "0 espace" };
-		static const int32_t cx[3] = { P(5), P(72.19), P(147.78) };
-		for (int i = 0; i < 9; i++)
-			ab_text(f, cx[i % 3], ab_baseline(f, P(179.64) + ABF_LH_HINT * (i / 3), ABF_LH_HINT), kp[i], AB_SUB,
-				0);
+		ab_keypad(ab_name_card(P(69.797), m->card, "Nom ?", m->name), false);
 		ab_bar_item_t it[1] = { { "*", "Effacer", 0, false } };
 		ab_bar(it, 1);
 	} else if (m->step == 4) {

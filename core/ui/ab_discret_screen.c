@@ -7,6 +7,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "ab_msg.h"
+#include "ab_home.h"
+#include "ab_pos.h"
+#include "config.h"
 #include "ui.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
@@ -24,6 +27,9 @@ static void draw(void)
 #if CONFIG_DUAL_WATCH
 	if (ui_st.dual.on && ui_st.dual.sel)
 		c = 'B';
+#endif
+#if CONFIG_AB_POSITION
+	m.pos = ab_pos_home_mark('A') != AB_GPS_NONE || ab_pos_home_mark('B') != AB_GPS_NONE;
 #endif
 	snprintf(m.ptt.pre, sizeof m.ptt.pre, "PTT sur ");
 	m.ptt.card = c;

@@ -140,7 +140,7 @@ static void screens(void)
 	// Scope: the window asked for, the bars from it, P1 notes the cursor, Back stops the sweep
 	memset(&fake, 0, sizeof fake);
 	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_M);
-	run("right 3 wait:1100");
+	run("right 7 wait:1100");
 	ui_app_status(&st);
 	CHECK(strcmp(st.screen, "ab-scope") == 0, "scope open (%s)", st.screen);
 	CHECK(asked_start == 445956250u && asked_count == 24, "the PMR window asked for (%u %u)", asked_start, asked_count);
@@ -158,7 +158,7 @@ static void screens(void)
 	// Copy: a strong signal on PMR 8, then its tone, then A on both
 	memset(&fake, 0, sizeof fake);
 	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_M);
-	run("right 4 wait:1100");
+	run("right 6 wait:1100");
 	ui_app_status(&st);
 	CHECK(strcmp(st.screen, "ab-copy") == 0, "copy open (%s)", st.screen);
 	CHECK(fake.state == RSWEEP_LEVEL && fake.start_hz == 446006250u && fake.count == 16, "PMR searched first");
@@ -185,7 +185,7 @@ static void screens(void)
 	// Nothing stands out on PMR: LPD433 next
 	memset(&fake, 0, sizeof fake);
 	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_M);
-	run("right 4 wait:1100");
+	run("right 6 wait:1100");
 	for (int i = 0; i < 16; i++)
 		fake.dbm[i] = -118;
 	fake.passes = 1;

@@ -897,6 +897,10 @@ abRfTest: abRfTest.c $(CORE)/radio/sweep.c $(CORE)/radio/sweep.h $(UIDEPS) $(wil
 TESTS   += abTeamTest
 abTeamTest: abTeamTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
 	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abTeamTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
+# The radio's role and the position to the command post (core/ui/ab_ident.c, ab_cot.c, ab_cmd_screen.c)
+TESTS   += abPosTest
+abPosTest: abPosTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abPosTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
 TESTS   += abStoreTest
 abStoreTest: abStoreTest.c $(CORE)/ui/ab_store.c $(CORE)/ui/ab_store.h
 	$(CC) $(UIFLAGS) -I$(CORE)/ui -o $@ abStoreTest.c $(CORE)/ui/ab_store.c
@@ -944,7 +948,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel abStoreTest abTeamTest
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel abStoreTest abTeamTest abPosTest
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -957,6 +961,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./abFlowTest
 	./abRfTest
 	./abTeamTest
+	./abPosTest
 	./abStoreTest
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run

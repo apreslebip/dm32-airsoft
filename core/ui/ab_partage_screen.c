@@ -105,9 +105,41 @@ const ui_scr_def_t ab_partage_screen = {
 
 // --- A qui ? ---
 
+static const char *mode_name(uint8_t mode)
+{
+#if CONFIG_DMR
+	if (mode == RADIO_MODE_DMR)
+		return "DMR";
+#endif
+	(void)mode;
+	return "FM";
+}
+
+// The cards' channels: A the channel in use, or the dual watch's two panes
 static void draw_partage2(void)
 {
-	ab_partage2_draw(quoi, (uint8_t)sel2);
+	static ab_partage_ch_t a, b;
+	memset(&a, 0, sizeof a);
+	memset(&b, 0, sizeof b);
+	const radio_view_t *v = ui_view();
+	snprintf(a.list, sizeof a.list, "%s", v->vfo ? "VFO" : v->zone_name);
+	snprintf(a.name, sizeof a.name, "%s", v->ch.name);
+	a.hz = v->ch.rx_hz;
+	snprintf(a.mode, sizeof a.mode, "%s", mode_name(v->ch.mode));
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on) {
+		// A is pane 0 on top, B pane 1, as Home shows them
+		ab_partage_ch_t *c[2] = { &a, &b };
+		for (int i = 0; i < 2; i++) {
+			const ui_dual_pane_t *o = &ui_st.dual.pane[i];
+			snprintf(c[i]->list, sizeof c[i]->list, "%s", o->zone);
+			snprintf(c[i]->name, sizeof c[i]->name, "%s", o->name);
+			c[i]->hz = o->rx_hz;
+			snprintf(c[i]->mode, sizeof c[i]->mode, "%s", mode_name(o->mode));
+		}
+	}
+#endif
+	ab_partage2_draw(quoi, &a, &b, (uint8_t)sel2);
 }
 
 static void enter_partage2(void)

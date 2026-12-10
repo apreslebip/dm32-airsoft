@@ -75,7 +75,7 @@ void abs_scanlist_domi(void)
 {
 	static ab_pk_rows_t m;
 	memset(&m, 0, sizeof m);
-	row(&m, "", "Toute la bande", "VHF + UHF", "", "");
+	row(&m, "", "Toute la bande", "VHF+UHF", "", "");
 	row(&m, "", "Toutes", "11 canaux", "", "");
 	row(&m, "", "TACFOR RDS", "2 canaux", "", "");
 	row(&m, "", "Harmattan", "6 canaux", "", "");
@@ -95,11 +95,11 @@ void abs_aqui_golf(void)
 {
 	static ab_pk_rows_t m;
 	memset(&m, 0, sizeof m);
-	row(&m, "GRP", "Golf", "actuel", "", "l'equipe");
+	row(&m, "GRP", "Golf", "actuel", "", "8 radios");
 	m.r[0].cur = true;
-	row(&m, "GRP", "Chefs", "", "", "double PTT");
+	row(&m, "GRP", "Chefs", "", "", "2 radios");
 	row(&m, "GRP", "Tous", "", "", "tout le monde");
-	row(&m, "MED", "Ines", "80 m O", "", "12 s");
-	row(&m, "CHEF", "Paul", "120 m NE", "", "20 s");
+	row(&m, "SEUL", "Aigle", "80 m O", "", "Médic");
+	row(&m, "SEUL", "Hulky", "120 m NE", "", "Chef");
 	ab_aqui_draw(&m, "Golf");
 }

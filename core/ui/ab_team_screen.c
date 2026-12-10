@@ -7,6 +7,7 @@
 #include "ab_team.h"
 #include "ab_hooks.h"
 #include "ab_msg.h"
+#include "ab_pos.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
 
@@ -154,6 +155,7 @@ void ab_view_tick(const radio_view_t *v, uint32_t now_ms)
 		card = AB_TEAM_CARD_B;
 #endif
 	ab_team_from_view(v, card, now_ms);
+	ab_pos_tick(v, now_ms);
 	ab_ptt_sync();
 	ab_msg_cards_tick();
 	// Equipe and Fiche show the age of the positions: drawn again once a second

@@ -72,8 +72,8 @@ void ab_call_draw(const ab_call_t *c)
 	int32_t hd = card_y + P(1) + P(4);
 	const ab_font_t *f = &ab_font_r14;
 	ab_card_kind_t k = c->card == 'B' ? AB_CARD_B : c->card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
-	int32_t hb = ab_baseline(f, hd, LH14);
-	ab_letter(IN_X, hd, P(16), P(14), c->card, ab_card_color(k), true);
+	int32_t hb = ab_baseline(f, hd + AB_LT_RISE, LH14);	// the header's line holds the letter: a pixel taller
+	ab_letter(IN_X, hd + AB_LT_RISE, c->card, ab_card_color(k));
 	ab_text(f, IN_X + P(20), hb, c->list, AB_SUB, 0);
 
 	// .sig at the bottom: the meter's name, its 16 squares 10 px high (they shrink to share 198 px with 3 px gaps),
@@ -93,8 +93,8 @@ void ab_call_draw(const ab_call_t *c)
 	// .idg: the big line, then the "to" line and the tags (their order swapped on receive), 4 px apart, centered in
 	// what the header line and .sig leave (margin: auto 0)
 	int32_t idg_h = P(42) + P(4) + LH14 + P(4) + P(21);
-	int32_t free = sig - (hd + LH14) - idg_h;
-	int32_t idg = hd + LH14 + ab_center(free);
+	int32_t free = sig - (hd + LH14 + AB_LT_RISE) - idg_h;
+	int32_t idg = hd + LH14 + AB_LT_RISE + ab_center(free);
 	const ab_font_t *fbig = &ab_font_b40;
 	int32_t bb = ab_baseline(fbig, idg, P(42));
 	// .big .ar { top: -.09em }: the arrow 3.6 px up

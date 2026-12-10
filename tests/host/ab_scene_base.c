@@ -11,7 +11,8 @@
 
 void set(char *d, const char *s) { strcpy(d, s); }
 
-static void scene_home(ab_home_t *m)
+void scene_home(ab_home_t *m);
+void scene_home(ab_home_t *m)
 {
 	memset(m, 0, sizeof *m);
 	m->a.kind = AB_CARD_A;
@@ -33,11 +34,11 @@ static void scene_home(ab_home_t *m)
 	m->has_team = true;
 	set(m->team_note, "3 plus proches");
 	m->team_n = 3;
-	set(m->team[0].name, "Ines");
+	set(m->team[0].name, "Aigle");
 	set(m->team[0].where, "80 m O");
-	set(m->team[1].name, "Paul");
+	set(m->team[1].name, "Hulky");
 	set(m->team[1].where, "120 m NE");
-	set(m->team[2].name, "Marc");
+	set(m->team[2].name, "Chris");
 	set(m->team[2].where, "310 m S");
 	set(m->bar_left_key, "P1");
 	set(m->bar_left, "Réglages");

@@ -39,9 +39,14 @@ typedef enum {
 	DMR_SMS_FORMAT_DEFAULT = 0xFF,	// send: use the radio setting; setting: choose the format from the channel
 } dmr_sms_format_t;
 
-// One UDP datagram on the current DMR channel (its only user so far: the crash report, CONFIG_CRASH_REPORT)
-#define DMR_DATA_UDP_API	(CONFIG_DMR_DATA_CORE && CONFIG_CRASH_REPORT)
-#define DMR_DATA_UDP_MAX	128	// payload bytes
+// One UDP datagram on the current DMR channel (the crash report, CONFIG_CRASH_REPORT; the position to the command
+// post, CONFIG_AB_POSITION, whose Cursor on Target event needs the larger buffer)
+#define DMR_DATA_UDP_API	(CONFIG_DMR_DATA_CORE && (CONFIG_CRASH_REPORT || CONFIG_AB_POSITION))
+#if CONFIG_AB_POSITION
+#define DMR_DATA_UDP_MAX	360	// payload bytes
+#else
+#define DMR_DATA_UDP_MAX	128
+#endif
 #define UDP_WAIT_MS		120000	// queued this long without a chance to send (an FM channel, busy): failed
 
 #if CONFIG_DMR_DATA_CORE
@@ -79,6 +84,8 @@ dmr_req_state_t dmr_signal_state(uint8_t *kind, uint32_t *dst);
 bool dmr_data_send_udp(uint32_t dst, bool group, uint16_t src_port, uint16_t dst_port, const uint8_t *payload, size_t len);
 // The last one: DMR_REQ_IDLE (none yet), QUEUED, SENDING, OK (on air) or FAILED
 dmr_req_state_t dmr_data_udp_state(void);
+// Withdraw the one still queued (not yet on air): FAILED. False when there is none queued (already going, or done)
+bool dmr_data_udp_cancel(void);
 #endif
 
 // --- Status ---

@@ -1,67 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Scenes of the field screens (Equipe, Fiche, Scope, Copy, Partage, Envoi, Radio FM, Nouvelle fréq.) for
+// Scenes of the field screens (Scope, Copy, Partage, Envoi, Radio FM, Nouvelle fréq.) for
 // tools/apreslebip_check.py (see ab_scene_base.c)
 #include <string.h>
 #include "ab_copy.h"
-#include "ab_equipe.h"
 #include "ab_fm.h"
 #include "ab_nf.h"
 #include "ab_partage.h"
 #include "ab_scope.h"
 
 void set(char *d, const char *s);
-
-// The simulator's team (PL)
-static void mates(ab_mate_row_t m[5])
-{
-	static const char *const r[5][7] = {
-		{ "MED", "Ines", "80 m", "O", "A", "12 s", "" },
-		{ "CHEF", "Paul", "120 m", "NE", "AB", "20 s", "" },
-		{ "TIR", "Marc", "310 m", "S", "A", "40 s", "" },
-		{ "ASS", "Sam", "450 m", "N", "A", "60 s", "touché" },
-		{ "ASS", "Hugo", "", "", "", "", "" },
-	};
-	memset(m, 0, sizeof(ab_mate_row_t) * 5);
-	for (int i = 0; i < 5; i++) {
-		set(m[i].role, r[i][0]);
-		set(m[i].name, r[i][1]);
-		m[i].has_pos = r[i][2][0] != 0;
-		set(m[i].dist, r[i][2]);
-		set(m[i].dir, r[i][3]);
-		set(m[i].cards, r[i][4]);
-		set(m[i].age, r[i][5]);
-		set(m[i].state, r[i][6]);
-	}
-}
-
-static void equipe(uint8_t sel)
-{
-	static ab_equipe_t e;
-	memset(&e, 0, sizeof e);
-	set(e.sub, "5 membres, par distance");
-	e.n = 5;
-	e.sel = sel;
-	mates(e.m);
-	ab_equipe_draw(&e);
-}
-
-// SIM equipe0 {"v": "equipe", "sel": 0}
-void abs_equipe0(void) { equipe(0); }
-// SIM equipe3 {"v": "equipe", "sel": 3}
-void abs_equipe3(void) { equipe(3); }
-
-static void fiche(int i)
-{
-	ab_mate_row_t m[5];
-	mates(m);
-	ab_fiche_draw(&m[i]);
-}
-
-// SIM fiche1 {"v": "fiche", "sel": 1}
-void abs_fiche1(void) { fiche(1); }
-// SIM fiche4 {"v": "fiche", "sel": 4}
-void abs_fiche4(void) { fiche(4); }
 
 // SIM scope10 {"v": "scope", "mk": 10}
 void abs_scope10(void)
@@ -113,7 +61,19 @@ void abs_partage1(void)
 }
 
 // SIM partage2 {"v": "partage2", "sel": 0, "pQuoi": "Harmattan"}
-void abs_partage2(void) { ab_partage2_draw("Harmattan", 0); }
+void abs_partage2(void)
+{
+	static const ab_partage_ch_t a = { "TACFOR RDS", "GOLF", 438250000u, "DMR" };
+	static const ab_partage_ch_t b = { "TACFOR RDS", "HAUTE", 446006250u, "FM" };
+	ab_partage2_draw("Harmattan", &a, &b, 0);
+}
+// SIM partage2_both {"v": "partage2", "sel": 2, "pQuoi": "Harmattan"}
+void abs_partage2_both(void)
+{
+	static const ab_partage_ch_t a = { "TACFOR RDS", "GOLF", 438250000u, "DMR" };
+	static const ab_partage_ch_t b = { "TACFOR RDS", "HAUTE", 446006250u, "FM" };
+	ab_partage2_draw("Harmattan", &a, &b, 2);
+}
 // SIM partage3 {"v": "partage3", "pQuoi": "Harmattan", "pQui": "canal A"}
 void abs_partage3(void) { ab_partage3_draw("Harmattan", "canal A", "PTT"); }
 // SIM partage_envoi {"v": "envoi", "pQuoi": "Harmattan", "pQui": "canal A", "enS": "T-750"}

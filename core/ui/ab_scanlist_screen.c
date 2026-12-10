@@ -37,7 +37,7 @@ static void draw(void)
 		m.n++;
 		if (r == 0) {
 			snprintf(row->name, sizeof row->name, "Toute la bande");
-			snprintf(row->right, sizeof row->right, "VHF + UHF");
+			snprintf(row->right, sizeof row->right, "VHF+UHF");
 		} else if (r == 1) {
 			snprintf(row->name, sizeof row->name, "Toutes");
 			snprintf(row->right, sizeof row->right, "%lu canaux", (unsigned long)total);

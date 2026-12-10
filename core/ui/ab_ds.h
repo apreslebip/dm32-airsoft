@@ -25,10 +25,10 @@ void ab_toast(const char *title, const char *line, ab_ctx_t ctx, bool refused);
 void ab_toast_text(const char *text, ab_ctx_t ctx);
 
 // .sub2: the line under a title, 22 px with a rule under it, its words in --sub from the left (and the card's letter
-// after them, outlined), others against the right edge
+// after them, filled), others against the right edge
 void ab_sub(int32_t y, const char *left, char card, const char *right);
 
-// The rows of a list filling y0..y1 (.scr>.row: equal shares, at least min_h, at most 72 px): their tops and heights
+// The rows of a list from y0: 46 px each, rule included (.scr.scr .row { height: 46px }); y1 and min_h unused
 void ab_rows(int n, int32_t y0, int32_t y1, int32_t min_h, int32_t *top, int32_t *h);
 // .row: its name 16 px bold on the left, a value 14 px on the right (--sub, the text color when selected), a rule
 // under it (not the last); selected: the context's fill and a 1 px frame inside

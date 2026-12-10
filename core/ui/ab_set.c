@@ -131,15 +131,12 @@ static void sub2(int32_t y, const char *left, const char *right, bool dim)
 	ab_text(f, P(215) - ab_text_width(f, right, 0), base, right, fade(AB_SUB, dim), 0);
 }
 
-// Rows sharing y0..y1 with no upper bound (.scr>.lr here: max-height none), a 1 px rule under each but the last
-static void rows(int n, int32_t y0, int32_t y1, int32_t min_h, int32_t *top, int32_t *h)
+// Rows from y0, 46 px each with their rule (.scr.scr .lr { height: 46px })
+static void rows(int n, int32_t y0, int32_t *top, int32_t *h)
 {
-	int32_t natural = n * min_h + (n - 1) * P(1);
-	int32_t share = y1 - y0 > natural ? (y1 - y0 - natural) / n : 0;
 	for (int i = 0; i < n; i++) {
-		top[i] = y0;
-		h[i] = min_h + (i < n - 1 ? P(1) : 0) + share;
-		y0 += h[i];
+		top[i] = y0 + i * P(46);
+		h[i] = P(46);
 	}
 }
 
@@ -166,16 +163,16 @@ void ab_reglages_draw(const ab_reglages_t *m)
 							   "Langue des écrans" };
 	gfx_clear(AB_BG);
 	ab_title("REGLAGES");
-	// the rows share 24 .. 262.5 px (34 px at least, the hint's line under them)
-	int32_t y0 = P(24), y1 = P(262.5);
-	// the last row (no rule) 34 px, the others an equal share of the rest
-	int32_t span = y1 - y0 - P(34);
-	for (int i = 0; i < AB_REGLAGES_ROWS; i++) {
-		int32_t t = y0 + span * i / (AB_REGLAGES_ROWS - 1);
-		int32_t b = i == AB_REGLAGES_ROWS - 1 ? y1 : y0 + span * (i + 1) / (AB_REGLAGES_ROWS - 1);
-		lr(0, t, P(220), b - t, 0, name[i], m->value[i], i == m->sel, i == AB_REGLAGES_ROWS - 1);
+	// four rows at a time, 46 px each, the selected one the last of them once past the first four (WIN(it, 4)); the
+	// hint right under them
+	int first = m->sel > AB_REGLAGES_SHOWN - 1 ? m->sel - (AB_REGLAGES_SHOWN - 1) : 0;
+	if (first > AB_REGLAGES_ROWS - AB_REGLAGES_SHOWN)
+		first = AB_REGLAGES_ROWS - AB_REGLAGES_SHOWN;
+	for (int j = 0; j < AB_REGLAGES_SHOWN; j++) {
+		int i = first + j;
+		lr(0, P(24) + j * P(46), P(220), P(46), 0, name[i], m->value[i], i == m->sel, j == AB_REGLAGES_SHOWN - 1);
 	}
-	hint(y1, P(5), P(210), help[m->sel < AB_REGLAGES_ROWS ? m->sel : 0]);
+	hint(P(24) + AB_REGLAGES_SHOWN * P(46), P(5), P(210), help[m->sel < AB_REGLAGES_ROWS ? m->sel : 0]);
 	bar_back("Retour");
 }
 
@@ -351,7 +348,7 @@ void ab_touches_draw(const ab_touches_t *m)
 	}
 	rside(m->key);
 	(void)wrap(f, P(9), P(186.391), LH14, P(62), "Appuyer sur la touche", AB_DIM, true);
-	// the functions, six at a time, 28 px each; the key's own marked ✓. The column is 136 px, wider when a name
+	// the functions, four at a time, 46 px each; the key's own marked ✓. The column is 136 px, wider when a name
 	// doesn't fit (its padding and the empty value's 6 px gap around it), past the screen's edge
 	uint8_t first = m->sel > AB_TOUCHES_SHOWN - 1 ? (uint8_t)(m->sel - (AB_TOUCHES_SHOWN - 1)) : 0;
 	char label[AB_TOUCHES_SHOWN][AB_TEXT_MAX];
@@ -366,7 +363,7 @@ void ab_touches_draw(const ab_touches_t *m)
 			w = lw;
 	}
 	for (int j = 0; j < n; j++)
-		lr(P(80), P(29) + j * P(28), w, P(28), 0, label[j], "", first + j == m->sel, j == n - 1);
+		lr(P(80), P(29) + j * P(46), w, P(46), 0, label[j], "", first + j == m->sel, j == n - 1);
 	hint(P(24) + tk_h, P(5), P(210), h);
 	bar_back("Retour");
 }
@@ -390,7 +387,7 @@ void ab_langue_draw(const ab_langue_t *m)
 	hint(P(30), P(10), P(200), "La langue des écrans.");
 	static const char *const name[2] = { "Français", "English" };
 	int32_t top[2], h[2];
-	rows(2, P(59.5), P(245), P(34), top, h);
+	rows(2, P(59.5), top, h);
 	for (int i = 0; i < 2; i++) {
 		bool sel = i == m->sel, last = i == 1;
 		lr(0, top[i], P(220), h[i], P(17), name[i], "", sel, last);
@@ -398,7 +395,7 @@ void ab_langue_draw(const ab_langue_t *m)
 		checkbox(P(6), top[i] + ab_center(inner - LH16) + P(5), i == m->cur,
 			 sel ? ab_sel_frame(AB_CTX_APPS) : AB_BG);
 	}
-	hint(P(245), P(5), P(210), "Termes radio classiques gardés.");
+	hint(P(59.5) + 2 * P(46), P(5), P(210), "Termes radio classiques gardés.");
 	bar_back("Retour");
 }
 

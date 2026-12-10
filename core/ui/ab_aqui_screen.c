@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // A qui on the radio: who DMR voice goes to, from what the radio has (as the Talk to picker gathers it): the
-// channel's default contact, the last caller, then the channel's RX group list. "actuel" marks the target in force.
+// channel's default contact, the last caller, then the channel's RX group list, each tagged GRP or SEUL; a player the
+// team has a position for shows how far. "actuel" marks the target in force. The radio has no roles nor group sizes
+// (the mission brings them in the simulator): the second line says why the row is there, else its number.
 // Up / Down or the knob move (the rows scroll past five), OK talks to the row's target until the channel changes and
 // returns Home, Back returns. An FM channel has none: "Aucun contact"
 #include <stdio.h>
 #include <string.h>
 #include "ab_pickers.h"
+#include "ab_team.h"
 #include "codeplug/codeplug.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
@@ -101,15 +104,21 @@ static void draw(void)
 			m.sel = m.n;
 		m.n++;
 		const target_t *t = &tg[i];
-		snprintf(r->tag, sizeof r->tag, "%s", t->group ? "GRP" : "PRIV");
+		snprintf(r->tag, sizeof r->tag, "%s", t->group ? "GRP" : "SEUL");
 		label(t, r->name, sizeof r->name);
 		if (t->why[0])
 			snprintf(r->sub, sizeof r->sub, "%s", t->why);
 		else
 			snprintf(r->sub, sizeof r->sub, "%s %lu", t->group ? "TG" : "ID", (unsigned long)t->id);
+		ab_team_mate_t mate;
 		if (current(t)) {
 			snprintf(r->right, sizeof r->right, "actuel");
 			r->cur = true;
+		} else if (!t->group && ab_team_find(t->id, &mate) && mate.has_pos) {
+			// a player: how far, as the team shows it ("80 m O")
+			char d[16];
+			ab_team_dist(&mate, d, sizeof d);
+			snprintf(r->right, sizeof r->right, "%s %s", d, ab_team_dir(&mate));
 		}
 	}
 	m.total = n_tg;

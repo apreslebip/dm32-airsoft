@@ -32,24 +32,6 @@ static void enter(void)
 	sel = a < AB_REGLAGES_ROWS ? (uint8_t)a : 0;
 }
 
-// Identité: the radio's name and DMR ID from the codeplug
-static void identity(void)
-{
-	static char text[AB_INFO_MAX];
-	char name[CODEPLUG_NAME_LEN + 1];
-	codeplug_radio_name(name);
-#if CONFIG_DMR
-	uint32_t id = codeplug_dmr_id();
-#else
-	uint32_t id = 0;	// an FM-only build stores no DMR ID
-#endif
-	if (id == 0)
-		snprintf(text, sizeof text, "%s%sPas d'ID DMR", name, name[0] ? " · " : "");
-	else
-		snprintf(text, sizeof text, "%s%sID %lu", name, name[0] ? " · " : "", (unsigned long)id);
-	ab_info_open("IDENTITE", text);
-}
-
 static bool key(const input_event_t *ev)
 {
 	bool press = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_REPEAT;
@@ -71,7 +53,7 @@ static bool key(const input_event_t *ev)
 		case 2: ui_push(SCR_AB_AFFICHAGE, 0); break;
 		case 3: ui_push(SCR_AB_ENERGIE, 0); break;
 		case 4: ui_push(SCR_AB_TOUCHES, 0); break;
-		case 5: identity(); break;
+		case 5: ui_push(SCR_AB_IDENTITE, 0); break;
 		default: ui_push(SCR_AB_LANGUE, 0); break;
 		}
 		return true;

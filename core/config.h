@@ -254,6 +254,9 @@
 #ifndef CONFIG_AB_UI
 #define CONFIG_AB_UI			0
 #endif
+#ifndef CONFIG_AB_POSITION
+#define CONFIG_AB_POSITION		0
+#endif
 // The firmware's name on the radio (start-up screen, About), in two parts: the first drawn in the accent color. Après
 // le bip's build is FieldDM; the image keeps "RadioFoundry" as the mark the install page recognizes it by
 #if CONFIG_AB_UI
@@ -471,7 +474,7 @@
 #ifndef CONFIG_DMR_DATA_CORE
 #define CONFIG_DMR_DATA_CORE		(CONFIG_DMR_SMS || CONFIG_DMR_ARS || CONFIG_DMR_LRRP || CONFIG_DMR_SIGNALING || \
 					 CONFIG_DMR_EMERGENCY || CONFIG_DMR_IP_GATEWAY || CONFIG_ZONE_SHARE || CONFIG_CRASH_REPORT || \
-					 CONFIG_APRS_DMR)
+					 CONFIG_APRS_DMR || CONFIG_AB_POSITION)
 #endif
 // The position service (core/position): the board GPS, a host's NMEA, the fixed position. Built for the GPS and for
 // everything that reports our position (DMR GPS Info, LRRP, APRS), so each works without the others

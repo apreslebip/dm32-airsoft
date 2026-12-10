@@ -7,6 +7,7 @@
 #include <stdio.h>
 #endif
 #include "ab_home.h"
+#include "ab_ident.h"
 #include "ab_text.h"
 
 #define P(n)		AB_PX(n)
@@ -42,21 +43,21 @@ line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2
 	return (line_t){ a + b, a };
 }
 
-// .lt: the card's letter, w x w with a 1 px border and radius 2, its text centered, in a 14 px line (line-height 1.2)
-// from line_top. An inline box: the line's top snapped, then its offset in the line rounded (measured on the
-// simulator: 0.4 below the line's top paints on it, 0.9 a pixel lower)
-void ab_letter(int32_t x, int32_t line_top, int32_t w, int32_t lh, char c, color_t col, bool filled)
+// .lt: the card's letter, 16 x 16 with a 1 px border and radius 2, filled in the card's color, its letter 14 px in
+// --bfg, centered in a 16 px line (.scr .lt { line-height: 16px }), on the line's baseline. line_top is the top of the
+// 14 px line (line-height 1.2) the letter sits in: the box stands a pixel above it (AB_LT_RISE). An inline box: the
+// line's top snapped, then its offset in the line rounded down
+void ab_letter(int32_t x, int32_t line_top, char c, color_t col)
 {
 	const ab_font_t *f = &ab_font_r14;
 	int32_t a, b, la, lbw;
-	lb_above_below(f, lh, &a, &b);
+	lb_above_below(f, P(16), &a, &b);
 	lb_above_below(f, LH14, &la, &lbw);
 	int32_t off = la - P(1) - a;		// the letter's baseline on the line's: its border, then its own line box
 	int32_t top = ab_baseline_at(line_top, off + P(0.5));
-	ab_box(x, top, w, w, 2, 1, col, col, filled);
+	ab_box(x, top, P(16), P(16), 2, 1, col, col, true);
 	char s[2] = { c, 0 };
-	ab_text(f, x + P(1) + ab_center(w - P(2) - (int32_t)(f->adv / 32)), ab_baseline(f, line_top, LH14), s,
-		filled ? AB_BFG : col, 0);
+	ab_text(f, x + P(1) + ab_center(P(14) - (int32_t)(f->adv / 32)), ab_baseline(f, line_top, LH14), s, AB_BFG, 0);
 }
 
 color_t ab_card_color(ab_card_kind_t k)
@@ -69,15 +70,27 @@ static char card_letter(ab_card_kind_t k)
 	return k == AB_CARD_A ? 'A' : k == AB_CARD_B ? 'B' : k == AB_CARD_SCAN ? 'S' : 'E';
 }
 
-// .hd: the letter, the list's name, and a word against the right edge, all in --sub; the letter filled on the card
-// PTT goes out on (.card.on .lt)
+// .hd: the letter, the list's name, and a word against the right edge, all in --sub. Its line holds the letter: top
+// is the line's, its text a pixel lower (AB_LT_RISE)
 static void header(int32_t top, ab_card_kind_t k, bool on, const char *name, const char *right)
 {
 	const ab_font_t *f = &ab_font_r14;
+	(void)on;
+	// the right-hand word's span has no letter: it stays at the line's top, a pixel above the name
+	ab_text(f, IN_X + IN_W - ab_text_width(f, right, 0), ab_baseline(f, top, LH14), right, AB_SUB, 0);
+	top += AB_LT_RISE;
 	int32_t base = ab_baseline(f, top, LH14);
-	ab_letter(IN_X, top, P(16), P(14), card_letter(k), ab_card_color(k), on);
+	ab_letter(IN_X, top, card_letter(k), ab_card_color(k));
 	ab_text(f, IN_X + P(16) + P(4), base, name, AB_SUB, 0);		// .lt { margin-right: 4px }
-	ab_text(f, IN_X + IN_W - ab_text_width(f, right, 0), base, right, AB_SUB, 0);
+}
+
+// .gpsk before the header's state: 12 px, 5 px before it, 2 below the line's top; green, grey without a fix
+static void gps_mark(int32_t top, const char *right, uint8_t gps)
+{
+	if (gps == AB_GPS_NONE)
+		return;
+	int32_t x = IN_X + IN_W - ab_text_width(&ab_font_r14, right, 0) - P(5) - P(12);
+	ab_gps_mark(x, top + P(2), P(12), gps == AB_GPS_FIX ? AB_GREEN : AB_DIM);
 }
 
 // .sm: 16 squares of 7 px, 3 apart, radius 2; the lit ones green
@@ -163,7 +176,7 @@ static void chan_stack(const ab_chan_card_t *c, ab_stack_t *s)
 {
 	s->n = 0;
 	s->mt[s->n] = 0;
-	s->h[s->n++] = LH14;					// .hd
+	s->h[s->n++] = LH14 + AB_LT_RISE;			// .hd, its line holding the letter
 	if (c->expanded) {
 		s->mt[s->n] = P(2);
 		s->h[s->n++] = P(42);				// .big { line-height: 1.05 } at 40 px
@@ -187,6 +200,7 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 	stack_place(&s, y, h, c->expanded, top);
 	ab_box(CARD_X, y, CARD_W, h, 3, 1, c->expanded ? ab_card_color(c->kind) : AB_LN, AB_SUR, true);
 	header(top[0], c->kind, c->expanded, c->list, c->state);
+	gps_mark(top[0], c->state, c->gps);
 	if (c->expanded) {
 		// .big { margin-left: -1px; letter-spacing: -1px }
 		// .big { margin: 0 6px 0 -1px; letter-spacing: -1px; text-overflow: ellipsis }
@@ -227,7 +241,7 @@ static void team_stack(const ab_home_t *m, ab_stack_t *s)
 {
 	s->n = 0;
 	s->mt[s->n] = 0;
-	s->h[s->n++] = LH14;
+	s->h[s->n++] = LH14 + AB_LT_RISE;
 	for (int i = 0; i < m->team_n && s->n < 6; i++) {
 		s->mt[s->n] = i == 0 ? P(2) : 0;
 		s->h[s->n++] = LH14;
@@ -250,54 +264,117 @@ static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
 	}
 }
 
-// An item's width: "key words [letter]" (.bb b { margin-right: 3px }; .bb .lt { margin: 0 5px 0 3px }) or, for a
-// right-hand key, "words key" (.bb .rk b { margin-left: 3px })
-static int32_t bar_item_w(const ab_bar_item_t *it)
+// The bar's words in capitals without accents (FOOT_CAPS): "Réglages" is "REGLAGES"; other signs as they are
+static void bar_caps(const char *s, char *out, size_t n)
 {
-	int32_t w = ab_text_width(&ab_font_r14, it->key, 0) + P(3) + ab_text_width(&ab_font_r14, it->label, 0);
+	static const char up[33] = "AAAAAA?CEEEEIIIIDNOOOOO?OUUUUY?S";	// U+00C0..U+00DF and U+00E0..U+00FF
+	size_t o = 0;
+	while (*s && o + 3 < n) {
+		uint8_t c = (uint8_t)*s;
+		if (c == 0xC3 && ((uint8_t)s[1] & 0xC0) == 0x80) {
+			unsigned i = (uint8_t)s[1] & 31u;
+			if (i == 6) {			// Æ æ
+				out[o++] = 'A';
+				out[o++] = 'E';
+				s += 2;
+				continue;
+			}
+			if (up[i] != '?') {
+				out[o++] = up[i];
+				s += 2;
+				continue;
+			}
+		} else if (c == 0xC5 && ((uint8_t)s[1] == 0x92 || (uint8_t)s[1] == 0x93)) {	// Œ œ
+			out[o++] = 'O';
+			out[o++] = 'E';
+			s += 2;
+			continue;
+		}
+		out[o++] = c >= 'a' && c <= 'z' ? (char)(c - 32) : (char)c;
+		s++;
+	}
+	out[o] = '\0';
+}
+
+// An item's width: "key words [letter]" (.bb b { margin-right: 3px }; .bb .lt { margin: 0 5px 0 -4px }) or, for a
+// right-hand key, "words key" (.bb .rk b { margin-left: 3px }). The keys scaled (.bb b.ic) keep their width
+static int32_t bar_item_w(const ab_bar_item_t *it, const char *label)
+{
+	int32_t w = ab_text_width(&ab_font_r14, it->key, 0) + P(3) + ab_text_width(&ab_font_r14, label, 0);
 	if (it->card)
-		w += ab_text_width(&ab_font_r14, " ", 0) + P(3) + P(15) + P(5);
+		w += ab_text_width(&ab_font_r14, " ", 0) - P(4) + P(16) + P(5);
 	return w;
 }
 
-// .bb: 24 px at the bottom, a 1 px rule on top, padding 0 5px, items centered, spread with space-between (a lone
-// right-hand key against the right edge); when they don't fit they pack from the start and the last one shrinks and
-// ends with an ellipsis
+// A key: "⌂" and "◎" scaled 1.2 and 2 px higher (.bb b.ic), "*" scaled 1.5 (.bb b.ic.st), about the point at the
+// middle of their box and 55 % of its height; the others as they are. x the pen, top the top of its line
+static void bar_key(int32_t x, int32_t top, const char *key, color_t c)
+{
+	const ab_font_t *f = &ab_font_r14, *fs = NULL;
+	int32_t k = 0, t = top;		// the scale, 1/10
+	if (strcmp(key, "*") == 0) {
+		fs = &ab_font_r21;
+		k = 15;
+	} else if (strcmp(key, "⌂") == 0 || strcmp(key, "◎") == 0) {
+		fs = &ab_font_r17;
+		k = 12;
+		t -= P(2);
+	}
+	if (fs == NULL) {
+		ab_text(f, x, ab_baseline(f, top, LH14), key, c, 0);
+		return;
+	}
+	int32_t a = ab_text_width(f, key, 0);
+	int32_t cx = x + a / 2, oy = t + LH14 * 55 / 100, base = ab_baseline_raw(f, t, LH14);
+	ab_text(fs, cx - a * k / 20, oy + (base - oy) * k / 10 + P(0.5), key, c, 0);	// its baseline rounded
+}
+
+// .bb: 24 px at the bottom, radius 3, the text's color at 7 % over the background (as the title bar), padding 0 5px,
+// items centered, spread with space-between (a lone right-hand key against the right edge); when they don't fit they
+// pack from the start and the last one shrinks and ends with an ellipsis. An item holding a card's letter is a pixel
+// taller (its line, AB_LT_RISE): centered, its text half a pixel lower; the letter 1 px higher still (top: -1px)
 void ab_bar(const ab_bar_item_t *items, int n)
 {
-	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_r14;
+	const ab_font_t *f = &ab_font_r14;
 	int32_t y = SCR_H - BAR_H;
 	ab_fill(0, y, P(220), BAR_H, AB_BG);
-	ab_fill(0, y, P(220), P(1), AB_LN);
-	int32_t top = y + P(1) + ab_center(BAR_H - P(1) - LH14);
-	int32_t base = ab_baseline(f, top, LH14);
+	ab_box(0, y, P(220), BAR_H, 3, 0, AB_BG, ab_mix(AB_TX, AB_BG, 7), true);
+	char lab[3][AB_TEXT_MAX * 2];
 	int32_t total = 0, x = P(5), gap = 0;
-	for (int i = 0; i < n; i++)
-		total += bar_item_w(&items[i]);
+	if (n > 3)
+		n = 3;
+	for (int i = 0; i < n; i++) {
+		bar_caps(items[i].label, lab[i], sizeof lab[i]);
+		total += bar_item_w(&items[i], lab[i]);
+	}
 	if (n == 1 && items[0].rk)
 		x = P(215) - total;
 	else if (n > 1 && total < P(210))
 		gap = (P(210) - total) / (n - 1);
 	for (int i = 0; i < n; i++) {
 		const ab_bar_item_t *it = &items[i];
+		int32_t top = it->card ? y + ab_center(BAR_H - LH14 - AB_LT_RISE) + AB_LT_RISE : y + ab_center(BAR_H - LH14);
+		int32_t base = ab_baseline(f, top, LH14);
 		color_t kc = strcmp(it->key, "⌂") == 0 ? AB_GREEN : AB_TX;
-		int32_t end = x + bar_item_w(it);
+		int32_t end = x + bar_item_w(it, lab[i]);
 		bool cut = i == n - 1 && end > P(215);
 		if (cut)
 			ab_clip(x, y, P(215) - x, BAR_H);
-		if (it->rk) {
-			int32_t k = ab_text(f, x, base, it->label, AB_SUB, 0);
-			ab_text(fb, k + P(3), base, it->key, kc, 0);
+		// the last of several items is a right-hand one whatever its key (BB: p.length > 1 && i === p.length - 1)
+		if (it->rk || (n > 1 && i == n - 1)) {
+			int32_t k = ab_text(f, x, base, lab[i], AB_SUB, 0);
+			bar_key(k + P(3), top, it->key, kc);
 		} else {
-			int32_t k = ab_text(fb, x, base, it->key, kc, 0) + P(3);
+			int32_t k = x + ab_text_width(f, it->key, 0) + P(3);
+			bar_key(x, top, it->key, kc);
 			if (cut)
-				ab_text_fit(f, k, base, it->label, AB_SUB, 0, P(215));
+				ab_text_fit(f, k, base, lab[i], AB_SUB, 0, P(215));
 			else
-				k = ab_text(f, k, base, it->label, AB_SUB, 0);
+				k = ab_text(f, k, base, lab[i], AB_SUB, 0);
 			if (it->card) {
 				k = ab_text(f, k, base, " ", AB_SUB, 0);
 				ab_card_kind_t c = it->card == 'B' ? AB_CARD_B : it->card == 'S' ? AB_CARD_SCAN : AB_CARD_A;
-				ab_letter(k + P(3), top, P(15), P(13), it->card, ab_card_color(c), true);
+				ab_letter(k - P(4), top - P(1), it->card, ab_card_color(c));
 			}
 		}
 		if (cut)

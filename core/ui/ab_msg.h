@@ -36,7 +36,7 @@ typedef struct {
 } ab_ecrire_t;
 
 typedef struct {
-	bool in;			// received (↙ green), else sent (↗)
+	bool in;			// received (a bubble on the left), else sent (on the right)
 	char card;			// the card it came in on or went out from ('A', 'B'), 0 = none shown
 	char name[AB_TEXT_MAX];
 	char age[12];
@@ -59,6 +59,7 @@ typedef struct {
 typedef struct {
 	ab_disc_line_t ptt;		// "PTT sur [A] GOLF"
 	ab_disc_line_t watch;		// "Ecoute aussi [B] HAUTE", "Scan en cours : ...", "[A] seul"
+	bool pos;			// the position goes on being sent to the command post
 } ab_discret_t;
 
 void ab_texte_draw(const ab_texte_t *m);

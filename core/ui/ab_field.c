@@ -17,6 +17,7 @@ color_t abf_card_color(char card)
 void abf_chip(int32_t x, int32_t top, int32_t w, const ab_font_t *f, char c, bool filled, int32_t ty)
 {
 	color_t col = abf_card_color(c);
+	filled = true;		// .scr .lt.a / .lt.b: filled on every screen
 	ab_box(x, top, w, w, 2, 1, col, col, filled);
 	char s[2] = { c, 0 };
 	int32_t gw = ab_text_width(f, s, 0);
@@ -42,7 +43,8 @@ static int32_t rich(const ab_font_t *f, int32_t x, int32_t top, int32_t lh, cons
 {
 	char run[64];
 	size_t n = 0;
-	int32_t base = ab_baseline(f, top, lh), chip_top = top + ab_center(lh - P(16));
+	// a chip stands a pixel above the line's text (its own line is 16 px: .scr .lt { line-height: 16px })
+	int32_t base = ab_baseline(f, top, lh), chip_top = top + ab_center(lh - P(16)) - AB_LT_RISE;
 	for (size_t i = 0;; i++) {
 		bool chip = s[i] != 0 && lone(s, i);
 		if (s[i] == 0 || chip) {
@@ -57,7 +59,7 @@ static int32_t rich(const ab_font_t *f, int32_t x, int32_t top, int32_t lh, cons
 			if (s[i] == 0)
 				break;
 			if (draw)
-				abf_chip(x, chip_top, P(16), f, s[i], filled, P(1));
+				abf_chip(x, chip_top, P(16), f, s[i], filled, P(2));
 			x += P(16) + mr;
 			continue;
 		}
@@ -113,12 +115,16 @@ int32_t abf_sum(int32_t y, int n, const char *const *labels, const char *const *
 	}
 	int32_t top = y + P(3);
 	for (int i = 0; i < n; i++) {
-		int32_t base = ab_baseline(f, top, ABF_LH14);
-		ab_text(f, P(5), base, labels[i], AB_SUB, 0);
-		int32_t x = abf_rich(f, P(5) + lw + P(6), top, ABF_LH14, values[i], AB_TX, false, P(3));
+		// a value holding a chip makes its row a pixel taller and its text a pixel lower; the label stays at the top
+		bool chip = false;
+		for (size_t k = 0; values[i][k]; k++)
+			chip = chip || lone(values[i], k);
+		int32_t rise = chip ? AB_LT_RISE : 0, base = ab_baseline(f, top + rise, ABF_LH14);
+		ab_text(f, P(5), ab_baseline(f, top, ABF_LH14), labels[i], AB_SUB, 0);
+		int32_t x = abf_rich(f, P(5) + lw + P(6), top + rise, ABF_LH14, values[i], AB_TX, false, P(3));
 		if (subs != NULL && subs[i] != NULL && subs[i][0])
 			ab_text(f, x + P(1), base, subs[i], AB_SUB, 0);
-		top += ABF_LH14;
+		top += ABF_LH14 + rise;
 	}
 	ab_fill(0, top + P(3), P(220), P(1), AB_LN);	// border-bottom
 	return top + P(4);

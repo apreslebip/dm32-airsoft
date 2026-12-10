@@ -5,7 +5,7 @@
 #pragma once
 #include "ab_ds.h"
 
-#define AB_PK_ROWS	6	// the rows a screen shows at once
+#define AB_PK_ROWS	5	// the rows a screen shows at once (46 px each: five above the bar)
 
 // A row as the simulator's ROW() draws it: a tag in a box on the left ("DMR", "GRP"), its name 16 px bold (with
 // small digits after it), a value against the right edge (with small digits after it: a frequency's last ones), and
@@ -34,7 +34,7 @@ void ab_picker_draw(const ab_pk_rows_t *m, const char *list, char card);
 void ab_sousa_draw(uint8_t sel);
 // Scan · liste: the band, every list, then each list
 void ab_scanlist_draw(const ab_pk_rows_t *m);
-// Nom du canal: the list's name, the name typed and its cursor, the keypad's letters
+// Nom du canal: the name typed in card A's look and its cursor, the keypad's letters (list: not shown)
 void ab_nom_draw(const char *list, const char *name);
 // A qui: "Actuel : ...", then the talkgroups and stations
 void ab_aqui_draw(const ab_pk_rows_t *m, const char *current);

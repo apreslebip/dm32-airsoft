@@ -28,11 +28,14 @@ FAMILY = '"JetBrains Mono",ui-monospace,monospace'
 ASC, DESC = 1.02, 0.30
 ADV = 0.6			# advance, in ems (a monospaced font)
 
-# name, CSS px size, weight
+# name, CSS px size, weight, and the characters it holds when not all of CHARS (the others are drawn as nothing)
 FONTS = [
-	("r14", 14.0, 400),	# the design system: running text 14 px
-	("b16", 16.0, 700),	# list names 16 px bold
-	("b40", 40.0, 700),	# the large name 40 px bold
+	("r14", 14.0, 400, None),	# the design system: running text 14 px
+	("b16", 16.0, 700, None),	# list names 16 px bold
+	("b40", 40.0, 700, None),	# the large name 40 px bold
+	("b22", 22.0, 700, "ABSE"),	# the card's letter in a choice (.opt .lt.big)
+	("r17", 16.8, 400, "⌂◎"),	# the bar's icons, scaled 1.2 (.bb b.ic)
+	("r21", 21.0, 400, "*"),	# the bar's star, scaled 1.5 (.bb b.ic.st)
 ]
 PHASES = 1	# one position a glyph: no sub-pixel copies (the screens need not match Chrome to the sub-pixel)
 
@@ -108,11 +111,13 @@ def page(fonts, cols):
 		 "font-family:%s;line-height:1}</style></head><body>" % FAMILY]
 	y = 0
 	boxes = []
-	for name, size, weight in fonts:
+	for name, size, weight, only in fonts:
 		cw, ch = layout(size)
 		phases = 1 if abs(size * ADV - round(size * ADV)) < 1e-6 else PHASES
 		for ph in range(phases):
 			for k, c in enumerate(CHARS):
+				if only is not None and c not in only:
+					continue
 				col, row = k % cols, k // cols
 				x0, y0 = col * cw, y + row * ch
 				# the pen, inside the cell: a whole pixel plus the phase
@@ -187,7 +192,7 @@ def main():
 	ap.add_argument("--keep", help="keep the page and the screenshot in this directory")
 	a = ap.parse_args()
 	cols = 24
-	width = max(layout(s)[0] for _, s, _ in FONTS) * cols
+	width = max(layout(f[1])[0] for f in FONTS) * cols
 	html, height, boxes = page(FONTS, cols)
 	d = a.keep or tempfile.mkdtemp()
 	os.makedirs(d, exist_ok=True)
@@ -236,12 +241,12 @@ def main():
 	out.append("};")
 	out.append("const uint8_t ab_ntones = %d;" % len(tone_luts))
 	out.append("")
-	for name, size, weight in FONTS:
+	for name, size, weight, only in FONTS:
 		phases = 1 if abs(size * ADV - round(size * ADV)) < 1e-6 else PHASES
 		blob, recs = bytearray(), []
 		for ph in range(phases):
 			for cp in cps:
-				x, y, gw, gh, data = glyphs[(name, ph, chr(cp))]
+				x, y, gw, gh, data = glyphs.get((name, ph, chr(cp)), (0, 0, 0, 0, b""))
 				recs.append("{ %d, %d, %d, %d, %d }" % (len(blob), x, y, gw, gh))
 				blob += data
 		out.append("static const uint8_t %s_bits[%d] = {" % (name, max(len(blob), 1)))

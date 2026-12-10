@@ -20,6 +20,12 @@ typedef struct {
 } ab_nf_t;
 
 void ab_nf_draw(const ab_nf_t *m);
+
+// The name being typed (.nmw, Nom du canal and step 3): from y, a card framed in its color ('A' blue, 'B' amber), its
+// letter and head, the name 40 px bold and the cursor after it. Returns its bottom
+int32_t ab_name_card(int32_t y, char card, const char *head, const char *name);
+// The keypad's letters under it (.hint .kp), three columns from top, and "* effacer" a line after them when erase
+void ab_keypad(int32_t top, bool erase);
 // Open the wizard on a frequency to save (Notes > Ranger): ab_nf_preset, then ui_push(SCR_AB_NF, AB_NF_FROM_NOTE)
 #define AB_NF_FROM_NOTE	0xFFFFu
 void ab_nf_preset(uint32_t hz, uint16_t ctcss_dhz);

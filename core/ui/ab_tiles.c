@@ -22,7 +22,7 @@ static void head(const ab_tiles_t *m)
 	ab_text(fb, bx + P(5), ab_baseline(fb, P(7), P(16)), "REGLAGES", AB_SUB, 0);
 	int32_t top = P(6) + ab_center(P(18) - LH14), base = ab_baseline(f, top, LH14);
 	ab_card_kind_t k = m->card == 'B' ? AB_CARD_B : AB_CARD_A;
-	ab_letter(P(6), top, P(16), P(14), m->card, ab_card_color(k), true);
+	ab_letter(P(6), top, m->card, ab_card_color(k));
 	int32_t right = bx - P(6);
 	ab_clip(P(26), 0, right - P(26), P(24));
 	ab_text_fit(f, P(26), base, m->head, AB_SUB, 0, right);

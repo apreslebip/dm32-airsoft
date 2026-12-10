@@ -8,8 +8,8 @@
 #define LH16		2457
 
 static const char *const apps[8][2] = {
-	{ "Texte", "Messages" }, { "Equipe", "Positions" }, { "Scope", "La bande" }, { "Copy", "Fréq+CTCSS" },
-	{ "Partage", "Par radio" }, { "Radio FM", "Musique" }, { "Réglages", "Généraux" }, { "Listes", "Canaux" },
+	{ "Texto", "Messages" }, { "Equipe", "Positions" }, { "Position", "ATAK" }, { "Listes", "Canaux" },
+	{ "Partager", "Liste" }, { "Copy", "Fréq+CTCSS" }, { "Scope", "Fréquences" }, { "Réglages", "Généraux" },
 };
 
 // .apps: padding 5px 4px, 2 columns 4 px apart; .ap: 104 x 60, 1 px border radius 3, padding 4px 6px, its name 16 px

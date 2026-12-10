@@ -79,7 +79,7 @@ void abs_msgs_two(void)
 	static ab_msgs_t m;
 	memset(&m, 0, sizeof m);
 	m.n = 2;
-	row(&m.row[0], true, "Paul", "2 min", "AU DEPART");
+	row(&m.row[0], true, "Hulky", "2 min", "AU DEPART");
 	row(&m.row[1], false, "Golf", "5 min", "EN POSITION");
 	set(m.del_key, "*");
 	ab_msgs_draw(&m);

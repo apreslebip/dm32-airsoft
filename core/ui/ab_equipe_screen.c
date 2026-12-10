@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // Equipe and Fiche on the radio: the players heard on the air (ab_team.h), those with a position first, nearest
-// first. No roles (the radio has none) and no state ("touché"): nothing on the air carries them. Up / Down move, OK
+// first. Their roles are not heard yet (no tag): the voice call's position carries none. Up / Down move, OK
 // opens the Fiche, PTT talks to the player focused (privately, once), P2 opens the apps, Back returns. On the Fiche,
 // # or P1 opens Texte with the player as the destination
 #include <stdio.h>

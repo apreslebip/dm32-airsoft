@@ -34,8 +34,9 @@ typedef struct {
 } ab_tone_t;
 extern const ab_tone_t ab_tones[];
 extern const uint8_t ab_ntones;
-// The design system's three text styles (dm32/index.html, « Règles d'écran »): 14 px, 16 px bold, 40 px bold
-extern const ab_font_t ab_font_r14, ab_font_b16, ab_font_b40;
+// The design system's three text styles (dm32/index.html, « Règles d'écran »): 14 px, 16 px bold, 40 px bold; and three
+// fonts of a few glyphs: the card's letter in a choice (22 px bold), the bar's icons scaled 1.2 and its star 1.5
+extern const ab_font_t ab_font_r14, ab_font_b16, ab_font_b40, ab_font_b22, ab_font_r17, ab_font_r21;
 
 // The baseline of a line box (top, line height) as CSS puts it, 1/128 px, and the one Chrome paints text on
 int32_t ab_baseline_raw(const ab_font_t *f, int32_t top, int32_t lh);

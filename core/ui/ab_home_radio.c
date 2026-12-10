@@ -7,6 +7,7 @@
 #include <string.h>
 #include "ab_call.h"
 #include "ab_home_radio.h"
+#include "ab_pos.h"
 #include "ab_team.h"
 #include "ui_svc.h"
 #include "radio/scan.h"
@@ -115,6 +116,10 @@ void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m)
 	} else
 #endif
 		card_main(v, &m->a, AB_CARD_A);
+	// the GPS mark on the card the position to the command post goes on (ab_pos.h)
+	m->a.gps = ab_pos_home_mark('A');
+	if (m->has_b)
+		m->b.gps = ab_pos_home_mark('B');
 #if CONFIG_SCAN
 	if (s->scanning && !m->has_b) {
 		// the scan, under A: what it sweeps now and a sliding bar (a hit: RX, the S-meter)

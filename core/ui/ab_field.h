@@ -16,7 +16,8 @@
 color_t abf_card_color(char card);	// 'B' amber, else blue
 
 // .lt inside a line: a w x w box (1 px border, radius 2) whose top is top, its letter in f centered; filled: the
-// card's color behind a dark letter. ty: the letter's line top below the box's (1 px, 2 in a 16 px line box)
+// card's color behind a dark letter, always now (filled is kept for the callers). ty: the letter's line top below the
+// box's (1 px, 2 in a 16 px line box)
 void abf_chip(int32_t x, int32_t top, int32_t w, const ab_font_t *f, char c, bool filled, int32_t ty);
 
 // Text whose lone A and B (as the simulator's CHIP) are chips: the line's top and height place them, mr is the chip's

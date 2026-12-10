@@ -46,7 +46,9 @@ typedef struct {
 	uint8_t msg_more;		// or of the line (compact); msg_more: how many others ("+1")
 	bool sweep;			// the scan card sweeping: a bar under the line, its violet segment at sweep_pos %
 	uint8_t sweep_pos;
+	uint8_t gps;			// the position to the command post goes on this card: AB_GPS_* (the mark before state)
 } ab_chan_card_t;
+enum { AB_GPS_NONE, AB_GPS_FIX, AB_GPS_NOFIX };
 
 typedef struct {
 	char name[AB_TEXT_MAX];
@@ -78,7 +80,10 @@ typedef struct {
 } line_t;
 void lb_above_below(const ab_font_t *f, int32_t lh, int32_t *above, int32_t *below);
 line_t line_box(const ab_font_t *f, int32_t lh, const ab_font_t *f2, int32_t lh2);
-void ab_letter(int32_t x, int32_t line_top, int32_t w, int32_t lh, char c, color_t col, bool filled);
+// The card's letter (.lt), 16 x 16, filled: x its left, line_top the top of the 14 px line it sits in
+void ab_letter(int32_t x, int32_t line_top, char c, color_t col);
+// A line holding a letter is a pixel taller than a line of text, the letter's box from its top, the text a pixel lower
+#define AB_LT_RISE	AB_PX(1)
 color_t ab_card_color(ab_card_kind_t k);
 
 // The bar (BB in the simulator): up to three items, a key in bold and what it does. A right-hand key (EXIT "⌂", P2)
@@ -89,3 +94,5 @@ typedef struct {
 	bool rk;
 } ab_bar_item_t;
 void ab_bar(const ab_bar_item_t *items, int n);
+// pct % of fg over bg, per 8-bit channel (CSS color-mix in srgb)
+color_t ab_mix(color_t fg, color_t bg, unsigned pct);
