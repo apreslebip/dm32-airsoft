@@ -36,6 +36,41 @@ def save(p, d):
 		json.dump(d, f, separators=(",", ":"))
 
 
+# The page's own texts, shorter than the site's: a quick utility page (the catalog's keys, in the page's i18n data)
+SHORT = {
+	"flash.task.update.text": "La radio a déjà DM-32 Airsoft : elle passe à la dernière version. Canaux et réglages gardés.",
+	"flash.task.install.text": "Première fois : remplace le firmware Baofeng par DM-32 Airsoft.",
+	"flash.original.text": "Remet le firmware Baofeng. Canaux et étalonnage gardés.",
+	"flash.task.restart": "Radio bloquée",
+	"flash.task.restart.text": "Restée en mode mise à jour : la redémarre.",
+}
+
+
+def compact(h):
+	"""Our look (static/css/apreslebip.css, the project's fonts) and only what a player needs: a title, one line, the
+	tasks"""
+	h = h.replace("</head>", '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+		'<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+		'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600'
+		'&family=IBM+Plex+Sans:wght@400;600&display=swap">\n'
+		'<link rel="stylesheet" href="../static/css/apreslebip.css">\n</head>', 1)
+	h = sub1(r'<title>.*?</title>', '<title>Firmware de la radio · %s</title>' % NAME, h)
+	h = sub1(r'<header class="site-header">.*?</header>\s*', "", h)	# no header: the title says it
+	h = sub1(r'(<section class="wrap section page-head">).*?(</section>)',
+		r'\1\n\t<h1>Firmware de la radio</h1>\n\t<p class="lead">Chrome ou Edge sur un ordinateur, câble de '
+		r'programmation branché.</p>\n\2', h)
+	h = sub1(r'<dialog id="beta-notice".*?</dialog>\s*', "", h)	# no beta notice: the page is for players told in person
+	h = sub1(r'<footer class="site-footer">.*?</footer>', "", h)	# no footer: LICENSE.txt ships with the page
+	m = re.search(r'(<script type="application/json" id="i18n">)(.*?)(</script>)', h, flags=re.S)
+	data = json.loads(m.group(2))
+	for k, v in SHORT.items():
+		if k not in data:
+			raise SystemExit("the page has no text %s" % k)
+		data[k] = v
+	h = h[:m.start(2)] + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + h[m.end(2):]
+	return h
+
+
 def sub1(pattern, repl, text):
 	"""re.sub that must replace exactly once: a page that changed upstream stops the build instead of shipping wrong"""
 	out, n = re.subn(pattern, repl, text, count=1, flags=re.S)
@@ -78,6 +113,7 @@ def main():
 	s["repo"] = REPO
 	s["languages"] = [l for l in s["languages"] if (l["code"] if isinstance(l, dict) else l) == LANG]
 	s["reports"] = {"sentry_dsn": ""}
+	s["compact"] = True			# app.js: the four tasks a player needs, no developer folds
 	s.pop("community", None)		# RadioFoundry's group: questions go to this project's issues
 	save(os.path.join(data, "site.json"), s)
 
@@ -96,9 +132,6 @@ def main():
 	h = re.sub(r'<nav id="site-nav".*?</nav>', "", h, flags=re.S)
 	h = re.sub(r'<button class="nav-toggle".*?</button>', "", h, flags=re.S)
 	h = re.sub(r'<details class="lang-switch">.*?</details>', "", h, flags=re.S)
-	h = h.replace('<main id="main">', '<main id="main">\n<p class="wrap small">%s est basé sur <a href="%s">RadioFoundry</a> '
-		'(licence MIT), sans être une version officielle de RadioFoundry. Code source : <a href="%s">%s</a>.</p>'
-		% (NAME, UPSTREAM, REPO, REPO[8:]), 1)
 	# This page reports nothing and has no team on call: say so, and send questions to this project's issues
 	issues = REPO + "/issues"
 	h = sub1(r'(<h3>%s</h3>)\s*<p>.*?</p>\s*<p class="beta-links">.*?</p>' % tr("flash.beta.help_title"),
@@ -121,6 +154,7 @@ def main():
 		"radio restent sur votre ordinateur. Cette page n’envoie aucun rapport.")
 	for form in (priv, json.dumps(priv, ensure_ascii=False)[1:-1], json.dumps(priv)[1:-1], html.escape(priv, False)):
 		h = h.replace(form, ours)
+	h = compact(h)
 	if "facebook.com" in h:
 		raise SystemExit("a Facebook link is left in the page")
 	os.makedirs(os.path.join(a.out, "flash"))

@@ -366,6 +366,11 @@ async function flashFinished(started, error = null) {
 		body: json }).catch(() => {});
 }
 
+// Après le bip: a quick utility page (site.json compact, tools/apreslebip_pages.py): the four tasks a player needs,
+// the one radio and its one build picked without asking, no feature counts or developer folds
+const compact = () => !!S.data?.site?.compact;
+const onlyRadio = () => (S.data?.radios.length === 1 ? S.data.radios[0] : null);
+
 const STEPS = {
 	install: ["radio", "build", "now", "codec", "write", "done"],
 	backup: ["radio", "backup"],
@@ -390,7 +395,9 @@ const backend = () => backendOf(S.radio);
 const noScreen = () => hasNoScreen(S.radio);
 
 async function loadData() {
-	const get = async (name) => (await fetch(`${ROOT}data/${name}`)).json();
+	// no-cache: asked again each load (an answer that has not changed costs nothing), so a release published since
+	// is never missed for a cached list that names files no longer there
+	const get = async (name) => (await fetch(`${ROOT}data/${name}`, { cache: "no-cache" })).json();
 	const [radios, features, variants, fb, releases, site] = await Promise.all(
 		["radios.json", "features.json", "variants.json", "flash-boards.json", "releases.json", "site.json"].map(get));
 	// repository texts in the page's language where the catalog overrides them (feature.<SWITCH>.*, variant.<id>.*)
@@ -898,8 +905,21 @@ function startView() {
 	const usb = S.sim || usbSupported(), serial = S.sim || serialSupported();
 	const support = supportNotices({ usb, serial }).map(([key, level]) => notice(t(key), level));
 	if (support.length) support.push(notice(t("flash.kit.start"), "info"));
-	const choice = (task, icon) => h("button", { class: "choice", type: "button", onclick: () => { S.task = task; S.step = 0; render(); } },
-		h("strong", {}, `${icon} ${t(`flash.task.${task}`)}`), h("span", { class: "small muted" }, t(`flash.task.${task}.text`)));
+	const choice = (task, icon) => h("button", { class: "choice", type: "button", onclick: () => {
+		S.task = task;
+		S.step = 0;
+		// compact: the one radio is the install's first step, so it starts at the build
+		if (compact() && task === "install" && onlyRadio()) {
+			selectRadio(onlyRadio());
+			S.step = 1;
+		}
+		render();
+	} }, h("strong", {}, `${icon} ${t(`flash.task.${task}`)}`), h("span", { class: "small muted" }, t(`flash.task.${task}.text`)));
+	if (compact())
+		return h("div", { class: "flasher" },
+			...support,
+			h("div", { class: "choice-grid" }, choice("update", "⟳"), choice("install", "⤓"), originalChoice(), choice("restart", "⏻")),
+			S.sim ? h("p", { class: "small muted" }, h("a", { href: "#", onclick: (e) => { e.preventDefault(); location.hash = ""; location.reload(); } }, t("flash.sim.leave"))) : null);
 	return h("div", { class: "flasher" },
 		...support,
 		panel(t("flash.start.title"),
@@ -1343,7 +1363,7 @@ function buildView() {
 		const cards = S.data.variants.map((v) => card(match === v.id, () => { sel.useVariant(v.id); S.langAdded = null; S.customPicked = false; draw(); },
 			h("strong", {}, vtitle(v)),
 			h("span", { class: "small" }, v.summary),
-			h("span", { class: "small muted" }, t("flash.build.count", { n: S.radio.config[v.id].length, total: supportedCount }))));
+			compact() ? null : h("span", { class: "small muted" }, t("flash.build.count", { n: S.radio.config[v.id].length, total: supportedCount }))));
 		if (API) cards.push(card(!match, () => {
 			S.customPicked = true;
 			for (const g of S.data.groups) S.openGroups.add(g);
@@ -1413,7 +1433,7 @@ function buildView() {
 				: building ? h("p", { class: "muted", role: "status" }, spinner(), S.build.text)
 				: !API ? null
 				: h("p", { class: "small muted" }, t(S.sim ? "flash.sim.image" : VERSION_REF ? "flash.build.version_on_request" : "flash.build.on_request", { ref: versionShort() })),
-			h("details", { class: "small" }, h("summary", {}, t("flash.build.self_title")),
+			compact() ? null : h("details", { class: "small" }, h("summary", {}, t("flash.build.self_title")),
 				h("p", {}, t("flash.build.self_text")), h("pre", {}, h("code", {}, sel.makeCommand(S.buildOptions))),
 				filePicker(t("flash.build.own_image"), ".bin", (f) => loadOwnImage(f, draw)),
 				S.radio.flash.second ? filePicker(t("flash.build.own_second"), ".bin", (f) => loadOwnSecond(f, draw)) : null,
@@ -1427,7 +1447,7 @@ function buildView() {
 				API ? h("p", {}, t("flash.build.lead")) : null,
 				h("div", { class: "choice-grid", role: "radiogroup" }, cards),
 				API ? packNotice() : null,
-				startChoice(),
+				compact() ? null : startChoice(),
 				API ? h("h3", {}, t("flash.build.features_title")) : null,
 				API ? h("div", { class: "feature-groups" }, groups) : null,
 				image));
