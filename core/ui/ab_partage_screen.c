@@ -2,11 +2,12 @@
 // Copyright (c) 2026 Après le bip
 // Partage on the radio: a zone of the codeplug sent by DMR data with the radio's zone sharing (ui_svc_zone_send,
 // docs/spec/zone-share.md) to whom A talks to on its DMR channel. What: the zones, then the quick messages (not on the
-// radio yet). To whom: channel A (B, and A and B, not yet). Then OK sends (PTT stays the voice's: the screen shows OK
-// where the simulator shows PTT), and Envoi shows it going for the simulator's second and a half before Home, where
-// the radio's banner says whether it went
+// radio yet). To whom: channel A (B, and A and B, not yet). Then PTT sends, as the simulator (ab_ptt_sync keeps it
+// from the radio on the confirm screen), and Envoi shows it going for the simulator's second and a half before Home,
+// where the radio's banner says whether it went; Back there stops what hasn't gone yet (ui_svc_zone_send_cancel)
 #include <stdio.h>
 #include <string.h>
+#include "ab_msg.h"
 #include "ab_partage.h"
 #include "codeplug/codeplug.h"
 #include "ui_nav.h"
@@ -148,7 +149,12 @@ const ui_scr_def_t ab_partage2_screen = {
 
 static void draw_partage3(void)
 {
-	ab_partage3_draw(quoi, QUI[0], "OK");
+	ab_partage3_draw(quoi, QUI[0], "PTT");
+}
+
+static void enter_partage3(void)
+{
+	ab_ptt_sync();
 }
 
 static void send(void)
@@ -173,6 +179,7 @@ static void send(void)
 	total = all;
 	envoi_ms = ui_st.now_ms;
 	ui_push(SCR_AB_ENVOI, 0);
+	ab_ptt_sync();	// PTT back to the radio (released, it never keyed it)
 #else
 	(void)v;
 	ui_toast("Pas de canal DMR sur A");
@@ -182,12 +189,21 @@ static void send(void)
 static bool key_partage3(const input_event_t *ev)
 {
 	switch (ev->action) {
-	case ACT_SELECT:
-		if (ev->gesture == GESTURE_PRESS)
+	case ACT_PTT:
+		if (ev->gesture == GESTURE_DOWN)
 			send();
 		return true;
 	case ACT_NAV_RIGHT:
-		return apps_key(ev);
+		apps_key(ev);
+		ab_ptt_sync();
+		return true;
+	case ACT_BACK:
+		if (ev->gesture == GESTURE_PRESS) {
+			ui_pop();
+			ab_ptt_sync();
+		}
+		return true;
+	case ACT_SELECT:
 	case ACT_NAV_UP:
 	case ACT_NAV_DOWN:
 	case ACT_ENC_STEP:
@@ -198,7 +214,7 @@ static bool key_partage3(const input_event_t *ev)
 }
 
 const ui_scr_def_t ab_partage3_screen = {
-	.name = "ab-partage3", .flags = SF_FIELD, .key = key_partage3, .draw = draw_partage3,
+	.name = "ab-partage3", .flags = SF_FIELD, .key = key_partage3, .draw = draw_partage3, .enter = enter_partage3,
 };
 
 // --- Sending ---
@@ -223,9 +239,12 @@ static void draw_envoi(void)
 static bool key_envoi(const input_event_t *ev)
 {
 	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
-		// the radio can't call a send back: Home, and say so
+		// the fragments not yet on the air stay in the queue; one already gone can't come back, and the other
+		// radio drops a record missing a part (zone-share.md). Sent whole: the radio's banner says so at Home
+		bool stopped = ui_svc_zone_send_cancel();
 		ui_go_home();
-		ui_toast("Pas encore sur la radio");
+		if (stopped)
+			ui_toast("Envoi arrêté");
 		return true;
 	}
 	return ev->action != ACT_BACK;

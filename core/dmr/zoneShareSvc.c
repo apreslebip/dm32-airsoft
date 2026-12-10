@@ -159,6 +159,24 @@ bool zone_share_send(uint32_t dst, bool group, const uint8_t *record, int length
 	return true;
 }
 
+bool zone_share_send_cancel(void)
+{
+	dmrDataServiceLock();
+	bool sending = (sendState == ZS_SEND_SENDING);
+	uint8_t transfer = sendTransfer;
+
+	if (sending)
+	{
+		sendState = ZS_SEND_IDLE;// sendDone ignores what comes back from it now
+	}
+	dmrDataServiceUnlock();
+	if (sending)
+	{
+		airqCancel(AIRQ_OWNER_ZONE_SHARE, transfer);
+	}
+	return sending;
+}
+
 zs_send_state_t zone_share_send_state(void)
 {
 	return (zs_send_state_t)sendState;

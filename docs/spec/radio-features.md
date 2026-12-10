@@ -182,6 +182,36 @@ so (the debug link's `dual.both`).
 `ui_svc_receivers()` is 2 on such a radio, and `ui_svc_dual_rx(pane)` reports each pane's own receiver while the
 second one has its channel: the dual watch screens then show a call on each pane at once.
 
+### 2.3 Receiver sweeps (CONFIG_SWEEP)
+
+Requests: `radio_req_sweep(start, step, count)`, `radio_req_sweep_tone(hz)`, `radio_req_bcast_seek(up)`; the result
+is `radio_get_sweep()` (`radio_sweep_view_t`), copied under the view's lock as the view is. The engine is
+`core/radio/sweep.c` (no hardware); `radio_sm.c` tunes and reads.
+
+| Sweep | What the receiver does |
+|---|---|
+| Level | Steps over `count` frequencies (at most 80) from `start` by `step`, over and over: each step is tuned narrow with no tone, read once its 50 ms settle has passed, and kept in `dbm[]` (dBm, -128 until read). `passes` counts the passes; the view's serial moves at each one |
+| Tone | Stays on `hz` and tries the 50 standard CTCSS tones in order. Without a carrier (the squelch level's noise test) the tone stays. A carrier heard 350 ms on a tone without the detector's match moves to the next one; a match on two polls in a row is the tone. `tones_tried` shows the progress, `tone_done` and `tone_dhz` the result (0: a carrier with none of the tones). The sweep then ends by itself |
+| Broadcast seek | Only while a broadcast station plays in the VFO (`view.bcast`): `board.bcast->seek(up)`. When the receiver reports the seek over, the VFO takes its frequency (the receiver is there already, nothing retunes), and `seeks`, `seek_found`, `seek_hz`, `seek_dbm` say where it stopped. A seek that can't start counts as one that found nothing. `stereo` follows the receiver's pilot |
+
+While a level or tone sweep runs the receiver is the sweep's: the view keeps the channel or VFO it was on, its
+reception ends and the speaker stays closed; on a DMR channel the call stack stops (a talk target chosen for now and
+the hear all latch end with it, as on a channel change), an air mode or the broadcast receiver lets go. No squelch,
+scan, retune or battery save runs. It ends, and `tune()` gives the receiver back to the channel, when:
+
+- the caller asks to stop (count 0, hz 0);
+- any request but the sweep's own, the alerts (beep, vibration, volume) and settings: PTT, a channel, zone or VFO change,
+  monitor and the rest;
+- nobody renewed it for 3 s (asking again with the same window or frequency renews it and keeps its readings): the
+  screen that asked has gone without saying so.
+
+It doesn't start (`state` RSWEEP_REFUSED) while transmitting or refused, in hotspot mode, with the air bench, with
+monitor held, during a scan or dual watch, or an APRS job.
+
+Hardware: no frequency counter is in `hal_radio.h`, so finding a nearby transmitter is a level sweep over the windows
+it may use, the strongest step that stands out. The CTCSS tone comes from the receiver's own detector (`tone_ok`),
+one tone at a time, since `hal_radio.h` reports only whether the tone set matches.
+
 ## 3. FM transmit extras
 
 ### 3.1 Busy channel lockout and TX inhibit
@@ -891,6 +921,10 @@ Two timed signals go over that (`radio_sm.c` `led_signals`, the times in `radio_
 
 Once the repeater answers and the voice goes out, red is solid as for any transmission. The tick and the poll keep
 calling `outputs()` while a signal runs, so it keeps time when nothing else changes.
+
+A screen can keep the LEDs dark whatever the radio does (a discreet mode): `radio_req_leds_dark(true)`
+(`ui_svc_leds_dark`) drives every LED off and `view.leds` reads 0, over the state and the timed signals, until
+`radio_req_leds_dark(false)`; the LEDs then show the state at once. RAM only: a restart lights them again.
 
 The green state before the timed signals also goes to the board as `hal_radio_t.rx_open` (optional, sent on change):
 receive audio from a signal is open, P25 and NXDN calls included. A board whose own noise reaches the audio only with

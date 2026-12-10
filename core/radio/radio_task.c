@@ -104,6 +104,9 @@ static radio_dual_ref_t shared_dual[2];	// dual watch (radio_get_dual), under vi
 static uint8_t shared_dual_sel, shared_dual_at;
 static bool shared_dual_on;
 #endif
+#if CONFIG_SWEEP
+static radio_sweep_view_t shared_sweep;	// radio_get_sweep, under view_lock
+#endif
 static volatile uint32_t shared_serial;
 static volatile bool power_off_busy;	// radio_req_power_off until the radio core is done
 static volatile bool power_off_wanted;	// published view.power_off
@@ -165,6 +168,9 @@ static void publish(void)
 	shared_roamd = radio_roamd;
 #endif
 	shared_view = sm.view;
+#if CONFIG_SWEEP
+	shared_sweep = sm.sweepv;
+#endif
 #if CONFIG_SATELLITE_TLE
 	shared_satellite_view.tracking = sm.satellite_view;
 	shared_satellite_view.valid = sm.satellite_view.tracking && satellite_live.pass_valid;
@@ -721,6 +727,7 @@ void radio_req_squelch(int8_t dir) { post(RREQ_SQUELCH, dir, 0); }
 void radio_req_volume(uint8_t step) { post(RREQ_VOLUME, step, pdMS_TO_TICKS(50)); }
 void radio_req_volume_override(int8_t step) { post(RREQ_VOLUME_OVERRIDE, step, pdMS_TO_TICKS(50)); }
 void radio_req_volume_hold(bool hold) { post(RREQ_VOLUME_HOLD, hold, pdMS_TO_TICKS(50)); }
+void radio_req_leds_dark(bool dark) { post(RREQ_LEDS_DARK, dark, pdMS_TO_TICKS(50)); }
 void radio_req_clear_temporary(void) { post(RREQ_CLEAR_TEMP, 0, 0); }
 void radio_req_split(uint8_t split) { post(RREQ_SPLIT, split, 0); }
 void radio_req_retune(void) { post(RREQ_RETUNE, 0, pdMS_TO_TICKS(50)); }
@@ -862,6 +869,24 @@ static const debuglink_air_core_t bench_core = { bench_enter, bench_leave, bench
 void radio_req_scan(uint8_t cmd) { post(RREQ_SCAN, cmd, 0); }
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz) { post_pair(RREQ_SCAN_VFO, (int32_t)lo_hz, hi_hz, 0); }
 void radio_req_scan_dual(uint16_t pos) { post_pair(RREQ_SCAN, RSCAN_DUAL, pos, 0); }
+#if CONFIG_SWEEP
+void radio_req_sweep(uint32_t start_hz, uint32_t step_hz, uint8_t count)
+{
+	post_pair(RREQ_SWEEP, (int32_t)((step_hz & 0x7FFFFFu) << 8 | count), start_hz, 0);
+}
+void radio_req_sweep_tone(uint32_t hz) { post_pair(RREQ_SWEEP_TONE, 0, hz, 0); }
+void radio_req_bcast_seek(bool up) { post(RREQ_BCAST_SEEK, up ? 1 : 0, 0); }
+void radio_get_sweep(radio_sweep_view_t *out)
+{
+	if (view_lock == NULL) {
+		*out = shared_sweep;	// all zero: the radio task hasn't started
+		return;
+	}
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	*out = shared_sweep;
+	xSemaphoreGive(view_lock);
+}
+#endif
 bool radio_dtmf_ready(void)
 {
 	return dtmf_ready;

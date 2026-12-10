@@ -82,6 +82,7 @@ WEAK bool ui_svc_dual_rx(const radio_view_t *v, uint8_t pane, ui_dual_rx_t *out)
 WEAK void ui_svc_beep(uint8_t beep) { (void)beep; }
 WEAK void ui_svc_vibrate(uint8_t vibe) { (void)vibe; }
 WEAK void ui_svc_ptt_block(bool blocked) { (void)blocked; }
+WEAK void ui_svc_leds_dark(bool dark) { (void)dark; }
 WEAK void ui_svc_dtmf_block(bool blocked) { (void)blocked; }
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }
 WEAK void ui_svc_aprs_msg_poll(void) { }
@@ -207,6 +208,7 @@ WEAK uint8_t ui_svc_zone_send(uint16_t zone, uint16_t pos, bool one, uint32_t ds
 		*total = 0;
 	return 0;
 }
+WEAK bool ui_svc_zone_send_cancel(void) { return false; }
 WEAK bool ui_svc_zone_offer(ui_zone_offer_t *out) { (void)out; return false; }
 WEAK void ui_svc_zone_offer_open(uint32_t serial) { (void)serial; }
 WEAK bool ui_svc_zone_offer_pending(void) { return false; }

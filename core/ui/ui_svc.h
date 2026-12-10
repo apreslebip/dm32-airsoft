@@ -197,6 +197,8 @@ void ui_svc_dtmf_block(bool blocked);
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);
+// Keep the radio's LEDs dark whatever it does (radio_req_leds_dark), or give them back. Weak no-op without the radio core
+void ui_svc_leds_dark(bool dark);
 
 // --- Messages and signaling (dmr-data) ---
 #define UI_MSG_TEXT_MAX	143
@@ -332,6 +334,9 @@ uint8_t ui_svc_crash_tx_state(void);
 // UI_ZONE_NONE and one, pos is a channel's number instead (the channel editor's Share channel to...)
 #define UI_ZONE_NONE	0xFFFFu
 uint8_t ui_svc_zone_send(uint16_t zone, uint16_t pos, bool one, uint32_t dst, bool group, uint8_t *total);
+// Stop the send going on: what hasn't gone on the air yet stays (zone_share_send_cancel); no UI_EV_ZONE_SENT follows.
+// False: none was going
+bool ui_svc_zone_send_cancel(void);
 typedef struct {
 	bool channel;		// one channel, not a zone
 	uint32_t serial;	// which offer: the calls below act on this one only

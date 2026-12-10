@@ -338,6 +338,26 @@ static void testSend(void)
 	tick(200);
 }
 
+// A send stopped before its fragments went: none goes, no event, and the next send is taken
+static void testSendCancel(void)
+{
+	int len = twoFragments(0x3333, "Stop Zone");
+
+	sentCount = 0;
+	memset(events, 0, sizeof(events));
+	CHECK(!zone_share_send_cancel());
+	CHECK(zone_share_send(RADIO_B, false, record, len));
+	CHECK(zone_share_send_cancel());
+	CHECK(zone_share_send_state() == ZS_SEND_IDLE);
+	tick(100);
+	airqStats_t q;
+	airqGetStats(&q);
+	CHECK(sentCount == 0 && q.depth == 0 && events[DMR_DATA_EV_ZONE_SENT] == 0 && events[DMR_DATA_EV_ZONE_FAILED] == 0);
+	CHECK(zone_share_send(RADIO_B, false, record, len));
+	tick(100);
+	CHECK(zone_share_send_state() == ZS_SEND_SENT && events[DMR_DATA_EV_ZONE_SENT] == 1);
+}
+
 // A directory request: its answer is an offer though offers are Off; a refusal is told; strays are ignored
 static void testDirectory(void)
 {
@@ -398,6 +418,7 @@ int main(void)
 	testOffers();
 	testRateLimit();
 	testSend();
+	testSendCancel();
 	testDirectory();
 
 	printf("%s: %d checks, %d failures\n", failures ? "FAILED" : "PASSED", checks, failures);

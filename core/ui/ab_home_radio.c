@@ -7,6 +7,7 @@
 #include <string.h>
 #include "ab_call.h"
 #include "ab_home_radio.h"
+#include "ab_team.h"
 #include "ui_svc.h"
 #include "radio/scan.h"
 
@@ -132,6 +133,21 @@ void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m)
 		}
 	}
 #endif
+	// the team card: the nearest players heard with a position (ab_team.h), 3 under a B or scan card, else 4; none
+	// heard with one: no card
+	ab_team_mate_t p;
+	uint8_t max = m->has_b ? 3 : AB_TEAM_MAX;
+	for (uint8_t i = 0; m->team_n < max && ab_team_get(i, &p) && p.has_pos; i++) {
+		ab_mate_t *t = &m->team[m->team_n++];
+		ab_team_name(&p, t->name, sizeof t->name);
+		char d[12];
+		ab_team_dist(&p, d, sizeof d);
+		snprintf(t->where, sizeof t->where, "%s %s", d, ab_team_dir(&p));
+	}
+	m->has_team = m->team_n > 0;
+	if (m->has_team)
+		snprintf(m->team_note, sizeof m->team_note, "%u plus proche%s", (unsigned)m->team_n,
+			 m->team_n > 1 ? "s" : "");
 	if (s->unread > 0) {
 		// the newest message not read yet, in green in A's card (+N the others)
 		for (uint16_t i = 0, n = ui_svc_msg_count(); i < n; i++) {
@@ -171,12 +187,14 @@ bool ab_scan_hit(const radio_view_t *v, const ui_state_t *s)
 }
 
 #if CONFIG_DMR
+#if CONFIG_DMR_GPS
 // Bearing to the 8 points of the compass, French initials (O for west)
 static const char *compass(uint16_t deg)
 {
 	static const char *const pts[8] = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
 	return pts[((deg + 22u) % 360u) / 45u];
 }
+#endif
 
 static uint32_t rx_since;		// when the call on the receive screen came up
 #endif

@@ -25,6 +25,7 @@
 #include "ab_fm.h"
 #include "ab_hooks.h"
 #include "ab_store.h"
+#include "ab_theme.h"
 #include <stdio.h>
 #endif
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
@@ -2092,6 +2093,9 @@ static bool roams_known;
 
 void ui_app_init(void)
 {
+#if CONFIG_AB_UI
+	ab_theme_use(ab_pref_get(AB_PREF_THEME));	// our screens' colors, as kept
+#endif
 #if CONFIG_DMR_ROAMING
 	roams_known = false;
 #endif
@@ -2707,6 +2711,7 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 {
 #if CONFIG_AB_UI
 	ab_view_tick(v, now_ms);
+	ab_store_poll();		// a write the flash was busy for goes again
 #endif
 	static uint32_t serial_seen;
 	static uint8_t battery_seen;

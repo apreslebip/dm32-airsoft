@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Après le bip
 // Affichage on the radio: Up / Down pick the theme, the backlight or the brightness, the knob changes it. The backlight
 // time (Settings > Display > Backlight: dims after it, off after four times as long; Toujours never) and the brightness
-// (Settings > Display > Brightness, 20 to 100 %) take effect at once. The theme is only previewed: these screens draw
-// with fixed colors, so OK on it says it isn't on the radio yet
+// (Settings > Display > Brightness, 20 to 100 %) take effect at once. The knob previews a theme, OK applies it to our
+// screens and keeps it (ab_store.h, AB_PREF_THEME)
+#include <stdio.h>
 #include "ab_set.h"
+#include "ab_store.h"
 #include "ui_nav.h"
 #include "ui_svc.h"
 
@@ -29,7 +31,7 @@ static void draw(void)
 static void enter(void)
 {
 	m.sel = 0;
-	m.theme = 0;
+	m.theme = ab_theme_current();
 	// the backlight's step: the one set, or the longest under it (a time set elsewhere; < 0 dims after -v)
 	int32_t v = ui_svc_setting_get(UI_SET_BACKLIGHT_S);
 	if (v < 0)
@@ -56,7 +58,7 @@ static bool key(const input_event_t *ev)
 	case ACT_ENC_STEP: {
 		int d = ev->value > 0 ? 1 : -1;
 		if (m.sel == 0) {
-			m.theme = (uint8_t)((m.theme + d + 4) % 4);
+			m.theme = (uint8_t)((m.theme + d + AB_THEMES) % AB_THEMES);
 		} else if (m.sel == 1) {
 			m.bl = (uint8_t)((m.bl + d + AB_AFF_BL) % AB_AFF_BL);
 			store(UI_SET_BACKLIGHT_S, bl_s[m.bl]);
@@ -67,8 +69,13 @@ static bool key(const input_event_t *ev)
 		return true;
 	}
 	case ACT_SELECT:
-		if (ev->gesture == GESTURE_PRESS && m.sel == 0)
-			ui_toast("Pas encore sur la radio");
+		if (ev->gesture == GESTURE_PRESS && m.sel == 0) {
+			static char toast[24];
+			ab_theme_use(m.theme);
+			ab_pref_set(AB_PREF_THEME, m.theme);
+			snprintf(toast, sizeof toast, "Thème · %s", ab_theme_names[m.theme]);
+			ui_toast(toast);
+		}
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)

@@ -229,6 +229,10 @@ channel: on another, OK says "Go to a DMR channel to send" and sends nothing. Th
 "Sending to Q1AAA Joe via 442.375" ("Sending via 442.375" where that doesn't fit). It is the channel's receive frequency, which on a repeater is its output.
 The banner says "Sent to <name>" or "Not sent to <name>". One send at a time.
 
+A send can be stopped while it goes (`zone_share_send_cancel`, `ui_svc_zone_send_cancel`): its fragments still in the
+air queue are canceled (`airqCancel`), and no banner follows. A fragment already on the air can't come back; the
+receiver drops a record missing a part (3.2). The call returns false when no send was going.
+
 ## 8. Limits
 
 | Limit | Value |

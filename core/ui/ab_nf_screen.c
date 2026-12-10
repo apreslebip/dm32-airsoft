@@ -58,6 +58,17 @@ static void draw(void)
 	ab_nf_draw(&m);
 }
 
+static uint32_t preset_hz;		// ab_nf_preset: a note to save, opened at its name
+static uint16_t preset_ct;
+
+void ab_nf_preset(uint32_t hz, uint16_t ctcss_dhz)
+{
+	preset_hz = hz;
+	preset_ct = ctcss_dhz;
+}
+
+static void ct_digit(char c);
+
 static void enter(void)
 {
 	uint16_t arg = ui_frame()->arg;
@@ -74,6 +85,16 @@ static void enter(void)
 	on = 0;
 	row = first = 0;
 	tap_key = 0;
+	if (arg == AB_NF_FROM_NOTE && preset_hz != 0) {
+		// a note: its frequency (to the kHz, as typed) and CTCSS, the name next
+		snprintf(m.d, sizeof m.d, "%06lu", (unsigned long)(preset_hz / 1000u % 1000000u));
+		char t[6];
+		snprintf(t, sizeof t, "%u", (unsigned)preset_ct);
+		for (const char *p = preset_ct ? t : ""; *p; p++)
+			ct_digit(*p);
+		m.step = 3;
+		preset_hz = 0;
+	}
 }
 
 static void fmt(char *d, size_t n)

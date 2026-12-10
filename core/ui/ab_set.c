@@ -252,51 +252,31 @@ void ab_info_draw(const ab_info_t *m)
 
 const char *const ab_aff_bl_names[AB_AFF_BL] = { "1 s", "3 s", "5 s", "10 s", "20 s", "30 s", "1 min", "Toujours" };
 
-typedef struct {
-	const char *name;
-	color_t tb, tl, tt, ts, t1, t2, t3, t4, tf;
-} theme_t;
-
-static const theme_t themes[4] = {
-	{ "Dark", RGB565(0x0B, 0x0D, 0x10), RGB565(0x2A, 0x2F, 0x36), RGB565(0xF0, 0xF3, 0xF6), RGB565(0x9A, 0xA3, 0xAE),
-	  RGB565(0x4D, 0xA3, 0xFF), RGB565(0x45, 0xD6, 0xA0), RGB565(0xF5, 0xC5, 0x42), RGB565(0xB5, 0x9C, 0xFF),
-	  RGB565(0x08, 0x12, 0x1F) },
-	{ "Sun", RGB565(0xEA, 0xF6, 0xFB), RGB565(0x9F, 0xD3, 0xE6), RGB565(0x07, 0x26, 0x3A), RGB565(0x2E, 0x5A, 0x73),
-	  RGB565(0x0A, 0x7C, 0xFF), RGB565(0x00, 0x9E, 0x78), RGB565(0xEA, 0x62, 0x00), RGB565(0x7B, 0x3F, 0xF2),
-	  RGB565(0xFF, 0xFF, 0xFF) },
-	{ "Night", RGB565(0x00, 0x00, 0x00), RGB565(0x12, 0x3A, 0x33), RGB565(0x3E, 0x8F, 0x7A), RGB565(0x2C, 0x6A, 0x5A),
-	  RGB565(0x3E, 0x8F, 0x7A), RGB565(0x3E, 0x8F, 0x7A), RGB565(0x4C, 0x8F, 0xA6), RGB565(0x2F, 0x6E, 0x86),
-	  RGB565(0x00, 0x00, 0x00) },
-	{ "Old", RGB565(0xB8, 0xC2, 0xA0), RGB565(0x5E, 0x6A, 0x4E), RGB565(0x1B, 0x24, 0x16), RGB565(0x3A, 0x46, 0x32),
-	  RGB565(0x1B, 0x24, 0x16), RGB565(0x1B, 0x24, 0x16), RGB565(0x1B, 0x24, 0x16), RGB565(0x1B, 0x24, 0x16),
-	  RGB565(0xB8, 0xC2, 0xA0) },
-};
-
 // .th: a theme's thumbnail (50 x 154, 1 px border), its name under it: "GOLF", "Aa", "446.0", the A / B letters and
 // four dots in the theme's colors, in the 14 px font
 static void thumb(int k, int32_t x, bool sel, bool dim)
 {
 	const ab_font_t *f = &ab_font_r14;
-	const theme_t *t = &themes[k];
+	const ab_palette_t *t = &ab_palettes[k];	// .th.dk ... .th.od: the theme's own colors
 	if (sel)
 		ab_box(x, P(51), P(50), P(154), 3, 1, fade(ab_sel_frame(AB_CTX_APPS), dim), fade(ab_sel_fill(AB_CTX_APPS), dim),
 		       true);
 	else
 		ab_box(x, P(51), P(50), P(154), 3, 1, fade(AB_LN, dim), AB_BG, false);
-	ab_box(x + P(4), P(55), P(42), P(129.609), 2, 1, fade(t->tl, dim), fade(t->tb, dim), true);
+	ab_box(x + P(4), P(55), P(42), P(129.609), 2, 1, fade(t->ln, dim), fade(t->bg, dim), true);
 	int32_t cx = x + P(25);
-	text_c(f, cx, P(69), "GOLF", fade(t->tt, dim));
-	text_c(f, cx, P(93), "Aa", fade(t->ts, dim));
-	text_c(f, cx, P(114.7), "446.0", fade(t->ts, dim));
-	ab_box(x + P(10.5), P(139.266), P(13), P(13), 2, 0, AB_BG, fade(t->t1, dim), true);
-	ab_box(x + P(26.5), P(139.266), P(13), P(13), 2, 0, AB_BG, fade(t->t3, dim), true);
+	text_c(f, cx, P(69), "GOLF", fade(t->tx, dim));
+	text_c(f, cx, P(93), "Aa", fade(t->sub, dim));
+	text_c(f, cx, P(114.7), "446.0", fade(t->sub, dim));
+	ab_box(x + P(10.5), P(139.266), P(13), P(13), 2, 0, AB_BG, fade(t->blue, dim), true);
+	ab_box(x + P(26.5), P(139.266), P(13), P(13), 2, 0, AB_BG, fade(t->amber, dim), true);
 	int32_t lt = P(139.266) + ab_center(P(13) - LH14);
-	text_c(f, x + P(17), lt, "A", fade(t->tf, dim));
-	text_c(f, x + P(33), lt, "B", fade(t->tf, dim));
-	const color_t dots[4] = { t->t1, t->t2, t->t3, t->t4 };
+	text_c(f, x + P(17), lt, "A", fade(t->bfg, dim));
+	text_c(f, x + P(33), lt, "B", fade(t->bfg, dim));
+	const color_t dots[4] = { t->blue, t->green, t->amber, t->violet };
 	for (int i = 0; i < 4; i++)
 		ab_box(x + P(6.5) + i * P(10), P(162.922), P(7), P(7), 3, 0, AB_BG, fade(dots[i], dim), true);
-	text_c(f, cx, P(185.4), t->name, fade(AB_TX, dim));
+	text_c(f, cx, P(185.4), ab_theme_names[k], fade(AB_TX, dim));
 }
 
 void ab_affichage_draw(const ab_affichage_t *m)
@@ -304,11 +284,11 @@ void ab_affichage_draw(const ab_affichage_t *m)
 	char b[8];
 	gfx_clear(AB_BG);
 	ab_title("AFFICHAGE");
-	uint8_t th = m->theme < 4 ? m->theme : 0, bl = m->bl < AB_AFF_BL ? m->bl : AB_AFF_BL - 1;
+	uint8_t th = m->theme < AB_THEMES ? m->theme : 0, bl = m->bl < AB_AFF_BL ? m->bl : AB_AFF_BL - 1;
 	uint8_t lum = m->lum < AB_AFF_LUM ? m->lum : AB_AFF_LUM - 1;
-	sub2(P(24), "Thème", themes[th].name, m->sel != 0);
+	sub2(P(24), "Thème", ab_theme_names[th], m->sel != 0);
 	// .ths: four columns, padding 5px 4px, 4 px apart
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < AB_THEMES; i++)
 		thumb(i, P(4) + i * P(54), i == th, m->sel != 0);
 	sub2(P(210), "Rétroéclairage", ab_aff_bl_names[bl], m->sel != 1);
 	seg(P(232), AB_AFF_BL, bl + 1, m->sel != 1);

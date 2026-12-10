@@ -4,10 +4,10 @@
 // ab_relire_screen.c, ab_ecrire_screen.c, ab_msgs_screen.c and ab_discret_screen.c run them on the radio)
 #pragma once
 #include "ab_ds.h"
+#include "ab_store.h"
 
 #define AB_MSG_LEN	60	// a message's characters (the simulator's 60)
-#define AB_QUICK_N	4	// the quick messages
-#define AB_QUICK_LEN	16	// a quick message's characters
+#define AB_QUICK_N	AB_QUICK_MAX	// the quick messages (ab_store.h, AB_QUICK_LEN characters each)
 #define AB_MSGS_ROWS	4	// the history's rows on screen
 
 // .dest: "Pour [A] Golf" and, against the right edge, ◎ (the knob changes it) or the count "11 / 60"
@@ -75,8 +75,9 @@ typedef struct {
 extern ab_msg_dest_t ab_msg_to;
 extern char ab_msg_text[AB_MSG_LEN * 2 + 1];
 extern int8_t ab_msg_quick_edit;	// ecrire edits this quick message (16 characters), -1: a message
-extern char ab_msg_quick[AB_QUICK_N][AB_QUICK_LEN + 1];
 void ab_msg_dest_line(ab_dest_t *d, bool count, const char *text);
+// Texte opens next with this destination (a player's Fiche: Message), else with the talk target
+void ab_msg_dest_preset(uint32_t id, bool group, const char *name);
 // The messages sent from here, newest first (the radio's inbox holds only those received)
 #define AB_SENT_MAX	8
 typedef struct {
@@ -92,3 +93,7 @@ bool ab_msg_send(void);		// sends ab_msg_text to ab_msg_to; a toast either way; 
 // Discreet mode: leave it (light and key beeps back). Back held goes Home without the screen seeing the key: Home
 // should call this
 void ab_discret_leave(void);
+// PTT on Relire and Partage (confirm) sends instead of keying the radio: while one of them is on top (keys not
+// locked), the input layer keeps PTT from the radio (ui_svc_ptt_block) and the screen gets ACT_PTT. Called with every
+// view and when those screens come and go: it takes PTT or gives back what the key lock wants
+void ab_ptt_sync(void);

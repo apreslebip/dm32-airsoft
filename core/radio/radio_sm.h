@@ -15,6 +15,9 @@
 #include "radio/radio_cwid.h"
 #include "radio/beep.h"	// beep_seg_t
 #include "radio/sigtone.h"	// SIG_STEPS
+#if CONFIG_SWEEP
+#include "radio/sweep.h"
+#endif
 #if CONFIG_APRS
 #include "aprs/aprs.h"
 #endif
@@ -210,6 +213,12 @@ typedef enum {
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
 #endif
+#if CONFIG_SWEEP
+	RREQ_SWEEP,		// a level sweep: arg2 = start Hz, arg = step Hz << 8 | count (count 0: stop any sweep)
+	RREQ_SWEEP_TONE,	// a tone search: arg2 = Hz (0: stop any sweep)
+	RREQ_BCAST_SEEK,	// broadcast FM: arg 1 seek up, 0 down
+#endif
+	RREQ_LEDS_DARK,		// arg: 1 the LEDs stay dark whatever the radio does (a discreet mode), 0 they show it again
 	// New request types go above
 
 	RREQ_COUNT		// KEEP LAST: sizes req_flags[] (radio_sm.c)
@@ -335,6 +344,7 @@ typedef struct {
 	int16_t volume_sent;		// last level given to board.radio->volume, -1 = none yet
 	int16_t knob_seen;		// the knob's position last put in view.volume_knob, -1 = none yet
 	bool vol_hold;			// RREQ_VOLUME_HOLD: the level stays, the knob is ignored
+	bool leds_dark;			// RREQ_LEDS_DARK: outputs() drives every LED off
 
 	bool ptt;			// PTT held
 	bool host_audio;		// this PTT is a host audio session's (USRP): its audio, not the microphone
@@ -400,6 +410,10 @@ typedef struct {
 	radio_settings_t set;		// the settings in effect
 	uint32_t activity_ms;		// last request, reception or transmission (battery save)
 	bool tot_warned;		// the time-out warning sounded for this transmission
+#if CONFIG_SWEEP
+	sweep_t sweep;			// a receiver sweep (radio/sweep.h): the receiver is its own while sweep_on
+	radio_sweep_view_t sweepv;	// what radio_get_sweep shows
+#endif
 #if CONFIG_SCAN
 	scan_t scan;
 	radio_dual_ref_t dual[2];	// SCAN_DUAL: the two channels

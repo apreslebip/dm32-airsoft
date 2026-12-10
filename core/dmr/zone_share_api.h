@@ -71,6 +71,9 @@ uint8_t zone_share_offers(void);
 // the record is invalid or the air queue has no room for it
 bool zone_share_send(uint32_t dst, bool group, const uint8_t *record, int length);
 zs_send_state_t zone_share_send_state(void);
+// Stop the send going on: its fragments not yet handed to the data service leave the air queue (one already on the air
+// can't come back, and the receiver drops a record missing a part). No end event follows. False: none was going
+bool zone_share_send_cancel(void);
 // A directory request to the service's ID (docs/spec/zone-share.md 6); false when it couldn't be queued
 bool zone_share_request(uint32_t service);
 uint8_t zone_share_last_refusal(void);

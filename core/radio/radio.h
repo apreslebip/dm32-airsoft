@@ -768,6 +768,43 @@ typedef enum { RSCAN_STOP, RSCAN_ZONE, RSCAN_VFO, RSCAN_DUAL, RSCAN_CANCEL, RSCA
 void radio_req_scan(uint8_t cmd);		// radio_scan_cmd_t; TOGGLE: stop if scanning, else zone (or VFO in the VFO)
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz);
 void radio_req_scan_dual(uint16_t pos);		// the current channel (selected) and zone position pos
+#if CONFIG_SWEEP
+// Receiver sweeps (docs/spec/radio-features.md 2.3). The channel receiver leaves the channel for a while, muted, the
+// view unchanged, and comes back to it when the sweep ends: stopped (count 0, hz 0), by any request that retunes or
+// keys, or by itself when not renewed for 3 s (the screen that asked has gone). Asking again with the same window or
+// frequency renews it and keeps its readings. Refused (state RSWEEP_REFUSED) while transmitting, scanning, a hotspot,
+// monitor held or an APRS job
+#define RADIO_SWEEP_MAX		80	// steps of a level sweep
+#define RADIO_SWEEP_NONE	(-128)	// radio_sweep_view_t.dbm: not read yet
+typedef enum { RSWEEP_OFF, RSWEEP_LEVEL, RSWEEP_TONE, RSWEEP_REFUSED } radio_sweep_state_t;
+typedef struct {
+	uint8_t state;		// radio_sweep_state_t
+	uint32_t start_hz, step_hz;	// the level sweep's window
+	uint8_t count;
+	uint16_t passes;	// passes over the window completed
+	int8_t dbm[RADIO_SWEEP_MAX];	// each step's last signal strength, dBm; RADIO_SWEEP_NONE not read yet
+	uint32_t tone_hz;	// the tone search's frequency
+	uint8_t tones_tried;	// CTCSS tones ruled out so far (of 50)
+	bool carrier;		// a carrier heard there now
+	bool tone_done;		// the search is over: tone_dhz the CTCSS heard (Hz x 10), 0 none of them
+	uint16_t tone_dhz;
+	// Broadcast FM seek (CONFIG_BCAST_FM)
+	bool seeking;		// a seek runs
+	uint16_t seeks;		// seeks finished since start-up
+	bool seek_found;	// the last one stopped on a station (else it went round the band)
+	uint32_t seek_hz;	// ... where, and the station's strength in dBm
+	int16_t seek_dbm;
+	bool stereo;		// the broadcast receiver hears a stereo pilot now
+} radio_sweep_view_t;
+// Signal strength over count steps from start_hz by step_hz, over and over; count 0 stops any sweep
+void radio_req_sweep(uint32_t start_hz, uint32_t step_hz, uint8_t count);
+// The CTCSS tone of the signal on hz: the receiver tries the 50 tones while a carrier is heard; hz 0 stops
+void radio_req_sweep_tone(uint32_t hz);
+// While a broadcast station plays in the VFO (view.bcast): the receiver seeks the next station up or down, and the
+// VFO follows it
+void radio_req_bcast_seek(bool up);
+void radio_get_sweep(radio_sweep_view_t *out);
+#endif
 // Dual watch (CONFIG_DUAL_WATCH; docs/spec/radio-features.md 2.1): the receiver alternates between two channels, each
 // a channel of any zone or the VFO (its own settings). ref[sel] is the selected one: PTT retunes to it, transmits,
 // and the watch goes on after. Asking again with the same pair only changes the selection. NULL: stop on the
@@ -834,6 +871,9 @@ void radio_req_volume_override(int8_t step);
 // Hold the level in force and ignore the knob (the keys are locked), or follow the knob again: it takes the knob's
 // level at once. RAM only. Does nothing without a knob
 void radio_req_volume_hold(bool hold);
+// Keep every LED dark whatever the radio does (a discreet mode), or let them show it again. RAM only
+// (radio-features.md 5.7)
+void radio_req_leds_dark(bool dark);
 // Whether the level follows a volume knob the MCU reads: Settings > Key lock > Knob when locked is shown only then
 bool radio_volume_follows_knob(void);
 bool radio_volume_soft(void);

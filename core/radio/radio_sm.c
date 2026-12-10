@@ -904,6 +904,9 @@ static void outputs(radio_sm_t *sm)
 		green = false;	// a broadcast station playing isn't a call: the LED stays dark (after dual watch's use above)
 	}
 	led_signals(sm, &red, &green);
+	if (sm->leds_dark) {
+		red = green = false;	// radio_req_leds_dark: whatever the state and the timed signals say
+	}
 	bool blue = false;
 	if ((board.caps & CAP_LED_RGB) != 0) {
 		blue = digital_rx && green && !red;	// cyan
@@ -913,6 +916,9 @@ static void outputs(radio_sm_t *sm)
 			blue = false;
 		}
 #endif
+		if (sm->leds_dark) {
+			blue = false;
+		}
 		if (sm->blue_out != (int8_t)blue) {
 			sm->blue_out = (int8_t)blue;
 			board.power->led(LED_BLUE, blue);
@@ -983,6 +989,9 @@ static void bcast_tune(radio_sm_t *sm)
 	sm->view.bcast_fault = !sm->bcast_on || !board.bcast->tune(radio_bcast_khz(sm->view.ch.rx_hz));
 }
 
+#if CONFIG_SWEEP
+static void vfo_set_hz(radio_sm_t *sm, uint32_t hz);
+#endif
 // The squelch and the meter on the broadcast receiver's signal strength; its volume follows the radio's
 static void bcast_status(radio_sm_t *sm, radio_status_t *st)
 {
@@ -990,6 +999,24 @@ static void bcast_status(radio_sm_t *sm, radio_status_t *st)
 	bool got = sm->bcast_on && board.bcast->status(&bs);
 	uint8_t rssi = got ? bs.rssi : 0;
 	sm->view.bcast_khz = got ? bs.khz : 0;
+#if CONFIG_SWEEP
+	if (got && sm->sweepv.stereo != bs.stereo) {
+		sm->sweepv.stereo = bs.stereo;
+		changed(sm);
+	}
+	if (sm->sweepv.seeking && got && !bs.tuning) {
+		// The seek stopped: the VFO follows it, the receiver is there already
+		sm->sweepv.seeking = false;
+		sm->sweepv.seeks++;
+		sm->sweepv.seek_found = !bs.seek_failed;
+		sm->sweepv.seek_hz = bs.khz * 1000u;
+		sm->sweepv.seek_dbm = (int16_t)(bs.rssi + RADIO_BCAST_DBUV_DBM);
+		if (sm->view.vfo && radio_bcast_band(bs.khz * 1000u)) {
+			vfo_set_hz(sm, bs.khz * 1000u);
+		}
+		changed(sm);
+	}
+#endif
 	st->rssi_dbm = (int16_t)(rssi + RADIO_BCAST_DBUV_DBM);
 	st->noise = radio_bcast_noise(rssi);
 	st->carrier = false;
@@ -8995,6 +9022,7 @@ static const uint8_t req_flags[RREQ_COUNT] = {
 	[RREQ_VOLUME] = RQ_ALERT,
 	[RREQ_VOLUME_OVERRIDE] = RQ_ALERT,
 	[RREQ_VOLUME_HOLD] = RQ_ALERT,
+	[RREQ_LEDS_DARK] = RQ_ALERT,
 	[RREQ_DMR_FOCUS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_SETTINGS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_RETUNE] = RQ_KEEP_APRS,
@@ -9022,6 +9050,11 @@ static const uint8_t req_flags[RREQ_COUNT] = {
 	[RREQ_DMR_CALL_BACK] = RQ_SELECTED,
 	[RREQ_DMR_TARGET_CLEAR] = RQ_SELECTED,
 	[RREQ_DMR_HEAR_ALL] = RQ_SELECTED,
+#if CONFIG_SWEEP
+	[RREQ_SWEEP] = RQ_KEEP_APRS | RQ_KEEP_ROAM,	// renewed every second while a screen shows it
+	[RREQ_SWEEP_TONE] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
+	[RREQ_BCAST_SEEK] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
+#endif
 };
 
 // --- The requests' own work (radio_sm_request). busy: transmitting, a hotspot or the air bench has the radio ---
@@ -9637,6 +9670,172 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 }
 #endif
 
+#if CONFIG_SWEEP
+// --- Receiver sweeps (radio/sweep.c decides; this tunes; radio-features.md 2.3) ---
+// The channel receiver leaves the channel, muted: the view keeps the channel, its reception ends, and tune() gives it
+// back when the sweep ends. Not while anything else has the receiver or the transmitter
+static bool sweep_free(const radio_sm_t *sm)
+{
+	if (sm->ptt || sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->hotspot || BENCH_HELD(sm) ||
+	    sm->view.monitor) {
+		return false;
+	}
+#if CONFIG_SCAN
+	if (scan_on(&sm->scan)) {
+		return false;
+	}
+#endif
+#if CONFIG_APRS_AFSK
+	if (sm->aprs_phase != APRS_RF_OFF) {
+		return false;
+	}
+#endif
+	return true;
+}
+
+// The receiver in FM, alone and awake: the digital stack, an air mode, the broadcast receiver and AM let go of it
+static void sweep_take(radio_sm_t *sm, uint32_t now_ms)
+{
+	end_reception(sm, now_ms);
+	if (sm->board_mode != RADIO_MODE_FM) {
+		dmr_end(sm);
+#if CONFIG_AIR
+		if (air_running()) {
+			air_stop(sm);
+		}
+#endif
+		sm->board_mode = RADIO_MODE_FM;
+		board.radio->set_mode(RADIO_MODE_FM);
+	}
+#if CONFIG_BCAST_FM
+	if (sm->bcast_on) {
+		bcast_power(sm, false);
+	}
+	sm->view.bcast = false;
+#endif
+#if CONFIG_AM_RX
+	sm->view.am = false;	// rx() leaves AM
+#endif
+#if CONFIG_BATTERY_SAVE
+	sm->save_on = sm->save_asleep = false;
+	sm->view.rx_sleeping = false;
+#endif
+	outputs(sm);
+}
+
+// Narrow: a step's reading is that frequency's, not its neighbors'
+static void sweep_rx(radio_sm_t *sm)
+{
+	subtone_t t = { TONE_NONE, 0 };
+	uint16_t dhz = sweep_tone_dhz(&sm->sweep);
+	if (dhz != 0) {
+		t.type = TONE_CTCSS;
+		t.value = dhz;
+	}
+	board.radio->rx(sweep_hz(&sm->sweep), RADIO_BW_12K5, &t);
+}
+
+static void sweep_stop(radio_sm_t *sm, uint32_t now_ms)
+{
+	sweep_end(&sm->sweep);
+	sweep_view(&sm->sweep, &sm->sweepv);
+	tune(sm, now_ms);	// back on the channel, as the view has it
+	changed(sm);
+}
+
+// Every poll while a sweep runs, instead of the squelch
+static void sweep_service(radio_sm_t *sm, uint32_t now_ms)
+{
+	bool lost = sm->board_mode != RADIO_MODE_FM;	// a reload retuned the channel in the meantime
+#if CONFIG_BCAST_FM
+	lost = lost || sm->view.bcast;
+#endif
+	if (lost) {
+		sweep_take(sm, now_ms);
+		sweep_rx(sm);
+		return;
+	}
+	radio_status_t st;
+	board.radio->status(&st);
+	uint16_t passes = sm->sweep.passes;
+	uint8_t at = sm->sweep.at;
+	bool carrier = sm->sweep.carrier;
+	sweep_act_t act = sweep_poll(&sm->sweep, now_ms, st.rssi_dbm, carrier_heard(sm, st.noise), st.tone_ok);
+	if (act == SWEEP_END) {
+		sweep_stop(sm, now_ms);
+		return;
+	}
+	if (act == SWEEP_RETUNE) {
+		sweep_rx(sm);
+	}
+	sweep_view(&sm->sweep, &sm->sweepv);
+	// The screens redraw for a pass over the window, a tone ruled out, a carrier coming or going
+	if (passes != sm->sweep.passes || (sm->sweep.kind == SWEEP_TONE && (at != sm->sweep.at || carrier != sm->sweep.carrier))) {
+		changed(sm);
+	}
+}
+
+static void sweep_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+{
+	bool was = sweep_on(&sm->sweep);
+	bool level = req->type == RREQ_SWEEP;
+	bool stop = level ? (req->arg & 0xFF) == 0 : req->arg2 == 0;
+	if (stop) {
+		if (was) {
+			sweep_stop(sm, now_ms);
+		}
+		sm->sweep.done = false;		// a search asked for again starts over
+		sm->sweepv.state = RSWEEP_OFF;
+		sweep_view(&sm->sweep, &sm->sweepv);
+		changed(sm);
+		return;
+	}
+	if (!was && !sweep_free(sm)) {
+		sm->sweepv.state = RSWEEP_REFUSED;
+		changed(sm);
+		return;
+	}
+	bool on = level ? sweep_level(&sm->sweep, req->arg2, (uint32_t)req->arg >> 8, (uint8_t)(req->arg & 0xFF), now_ms) :
+			  sweep_tone(&sm->sweep, req->arg2, now_ms);
+	if (!on) {
+		if (was) {
+			sweep_stop(sm, now_ms);	// another kind asked for, finished at once (a tone search already done)
+		}
+		sweep_view(&sm->sweep, &sm->sweepv);
+		changed(sm);
+		return;
+	}
+	if (!was) {
+		sweep_take(sm, now_ms);
+	}
+	if (sm->sweep.tuned_ms == now_ms) {
+		sweep_rx(sm);		// started anew (a renewal only moves kept_ms)
+	}
+	sm->sweepv.state = RSWEEP_OFF;
+	sweep_view(&sm->sweep, &sm->sweepv);
+	changed(sm);
+}
+
+// A broadcast seek: the receiver searches by itself, bcast_status() sees where it stopped. One that can't start counts as
+// a seek that found nothing, so whoever waits for it goes on
+static void seek_request(radio_sm_t *sm, const radio_req_t *req)
+{
+#if CONFIG_BCAST_FM
+	if (sm->view.bcast && sm->view.vfo && sm->bcast_on && board.bcast->seek != NULL && board.bcast->seek(req->arg != 0)) {
+		sm->sweepv.seeking = true;
+		changed(sm);
+		return;
+	}
+#else
+	(void)req;
+#endif
+	sm->sweepv.seeking = false;
+	sm->sweepv.seek_found = false;
+	sm->sweepv.seeks++;
+	changed(sm);
+}
+#endif
+
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
 	sm->led_now = now_ms;
@@ -9644,6 +9843,16 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	if ((flags & (RQ_ALERT | RQ_KEEP_APRS)) == 0) {
 		aprs_rf_abort(sm, now_ms);	// the user does something: an APRS transmission gives way
 	}
+#if CONFIG_SWEEP
+	// Anything the user does but a sweep's own requests and the alerts gives the receiver back to the channel first
+	if (req->type != RREQ_SWEEP && req->type != RREQ_SWEEP_TONE && req->type != RREQ_BCAST_SEEK &&
+	    (flags & (RQ_ALERT | RQ_KEEP_APRS | RQ_KEEP_ROAM)) == 0) {
+		if (sweep_on(&sm->sweep)) {
+			sweep_stop(sm, now_ms);
+		}
+		sm->sweepv.seeking = false;
+	}
+#endif
 	bool busy = sm->view.state == RS_TX || sm->hotspot;	// no retuning while transmitting or a hotspot
 #if CONFIG_AIR_RAW
 	busy = busy || sm->air_bench;				// ... or while the air interface bench has the modem
@@ -9699,9 +9908,18 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		sm->vol_override = (int8_t)(req->arg < 0 ? -1 : req->arg > RADIO_VOLUME_MAX ? RADIO_VOLUME_MAX : req->arg);
 		break;
 	case RREQ_VOLUME_HOLD: sm->vol_hold = req->arg != 0; break;
+	case RREQ_LEDS_DARK:
+		sm->leds_dark = req->arg != 0;
+		outputs(sm);
+		break;
 	case RREQ_SQUELCH: squelch_request(sm, req); break;
 	case RREQ_CLEAR_TEMP: clear_temp_request(sm, busy, now_ms); break;
 	case RREQ_SPLIT: split_request(sm, req, busy, now_ms); break;
+#if CONFIG_SWEEP
+	case RREQ_SWEEP:
+	case RREQ_SWEEP_TONE: sweep_request(sm, req, now_ms); break;
+	case RREQ_BCAST_SEEK: seek_request(sm, req); break;
+#endif
 	case RREQ_RETUNE:	// a board that applies its reference trim when it tunes (hal_radio_t.ref_trim)
 		sm->retune_due = true;	// radio_sm_poll: once the trim stops changing
 		sm->retune_due_ms = now_ms + RADIO_RETUNE_SETTLE_MS;
@@ -10252,6 +10470,14 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_NET_USRP
 	host_audio_watch(sm, now_ms);
+#endif
+#if CONFIG_SWEEP
+	if (sweep_on(&sm->sweep)) {
+		sweep_service(sm, now_ms);	// the receiver is the sweep's: no squelch, scan, retune or APRS beacon
+						// here (a beacon waits for the end)
+		outputs(sm);
+		return;
+	}
 #endif
 #if CONFIG_APRS
 	aprs_poll(sm, now_ms);	// before battery saving: beacons are due while the receiver sleeps too

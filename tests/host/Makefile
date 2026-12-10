@@ -888,6 +888,19 @@ TESTS   += abFlowTest
 abFlowTest: abFlowTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
 	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abFlowTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
 
+# Receiver sweeps (core/radio/sweep.c) and the Scope and Copy screens on them (CONFIG_SWEEP)
+TESTS   += abRfTest
+abRfTest: abRfTest.c $(CORE)/radio/sweep.c $(CORE)/radio/sweep.h $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -DCONFIG_SWEEP=1 -o $@ abRfTest.c $(CORE)/radio/sweep.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
+
+# The team heard on the air (core/ui/ab_team_screen.c), Equipe / Fiche / Texte on it, PTT and * on the Texte screens
+TESTS   += abTeamTest
+abTeamTest: abTeamTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abTeamTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
+TESTS   += abStoreTest
+abStoreTest: abStoreTest.c $(CORE)/ui/ab_store.c $(CORE)/ui/ab_store.h
+	$(CC) $(UIFLAGS) -I$(CORE)/ui -o $@ abStoreTest.c $(CORE)/ui/ab_store.c
+
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
@@ -931,7 +944,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel abStoreTest abTeamTest
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -942,6 +955,9 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTestNoColor
 	./uiFlowTestSatellite
 	./abFlowTest
+	./abRfTest
+	./abTeamTest
+	./abStoreTest
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 .PHONY: run-ui ui-gallery ui-sheets

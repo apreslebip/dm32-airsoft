@@ -49,4 +49,33 @@ typedef enum {
 uint8_t ab_pref_get(ab_pref_t p);
 void ab_pref_set(ab_pref_t p, uint8_t v);
 
+// A note's when_s for a note kept from before this power-on: its age is unknown (the radio has no clock)
+#define AB_NOTE_EARLIER	0xFFFFFFFFu
+
+// --- How the store is kept (ab_store.c holds it in RAM; on the radio ui_svc_ab_store.c keeps the lists in the
+// codeplug settings area, keys CODEPLUG_KEY_UI_*, and the prefs in the settings store; elsewhere RAM only) ---
+typedef enum { AB_LIST_NOTE, AB_LIST_QUICK, AB_LIST_STATION, AB_LIST_COUNT } ab_list_t;
+#define AB_REC_MAX	18	// the longest record (a note)
+// The size of list l (its keys), the record of its entry i as stored (its length, 0 when there is none: the key goes)
+uint8_t ab_store_size(ab_list_t l);
+uint8_t ab_store_record(ab_list_t l, uint8_t i, uint8_t *rec);
+// A stored record or the prefs, taken at the first use (ab_store_load_hook); a record the store can't take is left
+void ab_store_take(ab_list_t l, uint8_t i, const uint8_t *rec, int n);
+void ab_store_take_prefs(const uint8_t *p, uint8_t n);
+// Moves on at every change of a list; ab_store_saved(g) once the lists of generation g are kept
+uint32_t ab_store_generation(void);
+void ab_store_saved(uint32_t gen, bool ok);
+// Forget what is in RAM and read the records again (the codeplug settings area was rewritten under the store)
+void ab_store_reload(void);
+// The UI's tick: writes the lists again when a write was held back (another flash write going on)
+void ab_store_poll(void);
+// Given by the radio's side (weak defaults in ab_store.c: RAM only). load: read every record and the prefs once;
+// save: the lists changed, write them without waiting for the flash (false: not now, ab_store_poll tries again);
+// pref: one pref changed
+void ab_store_load_hook(void);
+// Seconds since start-up, the clock of ab_note_t.when_s
+uint32_t ab_store_now_s(void);
+bool ab_store_save_hook(void);
+void ab_store_pref_hook(ab_pref_t p, uint8_t v);
+
 #endif

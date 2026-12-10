@@ -205,7 +205,7 @@ void ab_picker_draw(const ab_pk_rows_t *m, const char *list, char card)
 // card's letter (38 px square) then its name and its line; the three share the height (flex: 1 1 auto)
 void ab_sousa_draw(uint8_t sel)
 {
-	static const struct {
+	const struct {	// not static: the colors are the theme's, read at run time
 		char letter;
 		ab_ctx_t ctx;
 		color_t col;

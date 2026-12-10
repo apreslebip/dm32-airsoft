@@ -1551,6 +1551,23 @@ static void test_deny_flash_then_tx(void)
 	CHECK(sm.view.state == RS_IDLE && !hw.led[LED_RED]);
 }
 
+// radio_req_leds_dark: the LEDs stay off through a transmission and come back with what the state shows
+static void test_leds_dark(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.led[LED_RED]);
+	req(RREQ_LEDS_DARK, 1);
+	CHECK(!hw.led[LED_RED] && !hw.led[LED_GREEN] && sm.view.leds == 0);
+	poll_for(200);
+	CHECK(sm.view.state == RS_TX && !hw.led[LED_RED] && sm.view.leds == 0);
+	req(RREQ_LEDS_DARK, 0);
+	CHECK(hw.led[LED_RED] && (sm.view.leds & RADIO_LED_RED) != 0);
+	req(RREQ_PTT, 0);
+	CHECK(sm.view.state == RS_IDLE && !hw.led[LED_RED]);
+}
+
 static void test_timeout(void)
 {
 	setup_codeplug();
@@ -4456,6 +4473,7 @@ void radio_req_reload(void) { req(RREQ_RELOAD, 0); }
 void radio_req_volume(uint8_t step) { req(RREQ_VOLUME, step); }
 void radio_req_volume_override(int8_t step) { req(RREQ_VOLUME_OVERRIDE, step); }
 void radio_req_volume_hold(bool hold) { req(RREQ_VOLUME_HOLD, hold); }
+void radio_req_leds_dark(bool dark) { req(RREQ_LEDS_DARK, dark); }
 void radio_req_clear_temporary(void) { req(RREQ_CLEAR_TEMP, 0); }
 void radio_req_retune(void) { req(RREQ_RETUNE, 0); }
 #if CONFIG_NXDN
@@ -6835,7 +6853,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(452);	// the settings records (page 1: 192 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
+	sim_flash_cut_after(456);	// the settings records (page 1: 192 + 4 bytes, page 0: 256 + 4, rounded up as the sizes are) go in, the native erase fails
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);
@@ -12744,6 +12762,7 @@ int main(void)
 	test_dmr_denied();
 	test_dmr_rpt_ticks_alone();
 	test_dmr_wake_leds();
+	test_leds_dark();
 	test_dmr_voice_features();
 	test_dmr_contact_added();
 	test_ui_requests();

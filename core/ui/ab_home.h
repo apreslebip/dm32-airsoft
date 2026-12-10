@@ -7,19 +7,21 @@
 #include <stdint.h>
 #include "gfx.h"
 
-// The simulator's palette (.scr variables)
-#define AB_BG		RGB565(0x0B, 0x0D, 0x10)
-#define AB_SUR		RGB565(0x11, 0x14, 0x18)
-#define AB_LN		RGB565(0x2A, 0x2F, 0x36)
-#define AB_TX		RGB565(0xF0, 0xF3, 0xF6)
-#define AB_SUB		RGB565(0x9A, 0xA3, 0xAE)
-#define AB_DIM		RGB565(0x5A, 0x61, 0x6B)
-#define AB_BLUE		RGB565(0x4D, 0xA3, 0xFF)
-#define AB_BFG		RGB565(0x08, 0x12, 0x1F)
-#define AB_GREEN	RGB565(0x45, 0xD6, 0xA0)
-#define AB_AMBER	RGB565(0xF5, 0xC5, 0x42)
-#define AB_RED		RGB565(0xE5, 0x48, 0x4D)
-#define AB_VIOLET	RGB565(0xB5, 0x9C, 0xFF)
+// The simulator's palette (.scr variables), of the theme in use (ab_theme.h)
+#include "ab_theme.h"
+#define AB_BG		(ab_pal->bg)
+#define AB_SUR		(ab_pal->sur)
+#define AB_LN		(ab_pal->ln)
+#define AB_TX		(ab_pal->tx)
+#define AB_SUB		(ab_pal->sub)
+#define AB_DIM		(ab_pal->dim)
+#define AB_BLUE		(ab_pal->blue)
+#define AB_BFG		(ab_pal->bfg)
+#define AB_GREEN	(ab_pal->green)
+#define AB_AMBER	(ab_pal->amber)
+#define AB_RED		(ab_pal->red)
+#define AB_VIOLET	(ab_pal->violet)
+#define AB_FOCUS	(ab_pal->focus)
 
 #define AB_TEXT_MAX	32
 #define AB_TEAM_MAX	4

@@ -389,6 +389,11 @@ void ui_svc_dtmf_block(bool blocked)
 	input_set_dtmf_block(blocked);
 }
 
+void ui_svc_leds_dark(bool dark)
+{
+	radio_req_leds_dark(dark);
+}
+
 void ui_svc_volume_hold(bool hold)
 {
 	radio_req_volume_hold(hold);

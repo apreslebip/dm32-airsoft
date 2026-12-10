@@ -41,6 +41,12 @@ PHASES = 1	# one position a glyph: no sub-pixel copies (the screens need not mat
 TONES = [
 	("F0F3F6", "111418"), ("9AA3AE", "111418"), ("5A616B", "111418"), ("08121F", "4DA3FF"), ("4DA3FF", "111418"),
 	("45D6A0", "111418"), ("F5C542", "111418"), ("E5484D", "111418"), ("B59CFF", "111418"), ("FFFFFF", "E5484D"),
+	# the other themes' text colors (core/ui/ab_theme.c): Sun, Night, Old, on their background (bfg on their blue)
+	("07263A", "EAF6FB"), ("2E5A73", "EAF6FB"), ("86AFC2", "EAF6FB"), ("0A7CFF", "EAF6FB"), ("009E78", "EAF6FB"),
+	("EA6200", "EAF6FB"), ("F2294E", "EAF6FB"), ("7B3FF2", "EAF6FB"),
+	("3E8F7A", "000000"), ("2C6A5A", "000000"), ("18392F", "000000"), ("000000", "3E8F7A"), ("4C8FA6", "000000"),
+	("5AA390", "000000"), ("2F6E86", "000000"),
+	("1B2416", "B8C2A0"), ("3A4632", "B8C2A0"), ("76826A", "B8C2A0"), ("B8C2A0", "1B2416"),
 ]
 TONE_TEXT = "".join(chr(c) for c in range(0x21, 0x7F))
 

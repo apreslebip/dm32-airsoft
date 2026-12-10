@@ -38,8 +38,10 @@ static void mate_row(const ab_mate_row_t *m, int32_t y, int32_t h, bool sel, boo
 		ab_box(0, y, P(220), inner, 3, 1, ab_sel_frame(AB_CTX_APPS), ab_sel_fill(AB_CTX_APPS), true);
 	if (!last)
 		ab_fill(0, y + h - P(1), P(220), P(1), AB_LN);
-	// the tag sits centered on the name's line (.sl) .tg { margin-bottom: 19px })
-	tag(P(5), y + ab_center(inner - P(36)) - P(0.05), m->role);
+	// the tag sits centered on the name's line (.sl) .tg { margin-bottom: 19px }); none without a role (the radio has
+	// none: the mission brings them)
+	if (m->role[0])
+		tag(P(5), y + ab_center(inner - P(36)) - P(0.05), m->role);
 	int32_t nm = y + ab_center(inner - (m->has_pos ? P(39) : P(38)));
 	if (m->has_pos)
 		ab_text(fb, P(50), ab_baseline(fb, nm, P(19)), m->name, AB_TX, 0);
@@ -109,14 +111,18 @@ void ab_fiche_draw(const ab_mate_row_t *m)
 	int32_t it = cy + P(5), ib = cy + ch - P(7);
 	// .hd: the role, the state, the age of the position on the right
 	const ab_font_t *fr = &ab_font_r14;
-	int32_t tw = ab_text_width(fr, m->role, 0) + P(8);
-	if (tw < P(40))
-		tw = P(40);
-	ab_box(P(11), it, tw, P(17), 2, 1, AB_SUB, AB_SUR, false);
-	ab_text(fr, P(11) + ab_center(tw - ab_text_width(fr, m->role, 0)), ab_baseline(fr, it + P(1), P(15)), m->role,
-		AB_SUB, 0);
+	int32_t tw = 0;
+	if (m->role[0]) {
+		tw = ab_text_width(fr, m->role, 0) + P(8);
+		if (tw < P(40))
+			tw = P(40);
+		ab_box(P(11), it, tw, P(17), 2, 1, AB_SUB, AB_SUR, false);
+		ab_text(fr, P(11) + ab_center(tw - ab_text_width(fr, m->role, 0)), ab_baseline(fr, it + P(1), P(15)),
+			m->role, AB_SUB, 0);
+		tw += P(6);
+	}
 	int32_t hb = ab_baseline(f, it, LH14);
-	ab_text(f, P(11) + tw + P(6), hb, m->state[0] ? m->state : "actif", AB_SUB, 0);
+	ab_text(f, P(11) + tw, hb, m->state[0] ? m->state : "actif", AB_SUB, 0);
 	if (m->has_pos)
 		ab_text(f, P(209) - ab_text_width(f, m->age, 0), hb, m->age, AB_SUB, 0);
 	int32_t ln2 = ib - LH14;

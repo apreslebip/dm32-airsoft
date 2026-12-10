@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // Ecrire on the radio: a message typed on the digit keys, a letter a press (2 ABC ... 9 WXYZ, 0 a space, 1 a one),
-// 60 characters (16 for a quick message); OK goes on to Relire, or keeps the quick message being edited. The
-// simulator erases with *, but * opens the quick settings on every screen before the screen sees it: P1 erases here
-// (held: all). Back returns to Texte
+// 60 characters (16 for a quick message); * erases the last one; OK goes on to Relire, or keeps the quick message
+// being edited (in the store, ab_quick_set). Back returns to Texte
 #include <string.h>
 #include "ab_msg.h"
 #include "hal_time.h"
@@ -21,7 +20,7 @@ static void draw(void)
 	memset(&m, 0, sizeof m);
 	ab_msg_dest_line(&m.d, true, ab_msg_text);
 	strcpy(m.text, ab_msg_text);
-	strcpy(m.del_key, "P1");
+	strcpy(m.del_key, "*");
 	ab_ecrire_draw(&m);
 }
 
@@ -58,11 +57,9 @@ static bool key(const input_event_t *ev)
 		return true;
 	}
 	switch (ev->action) {
-	case ACT_NAV_LEFT: {
+	case ACT_QUICK: {	// *: one character a press, as the simulator (held too)
 		size_t n = strlen(ab_msg_text);
-		if (ev->gesture == GESTURE_LONG)
-			ab_msg_text[0] = '\0';
-		else if ((ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_REPEAT) && n > 0)
+		if ((ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG || ev->gesture == GESTURE_REPEAT) && n > 0)
 			ab_msg_text[n - 1] = '\0';
 		tap_key = 0xFF;
 		return true;
@@ -76,7 +73,7 @@ static bool key(const input_event_t *ev)
 		if (*s == '\0') {
 			ui_toast("Message vide");
 		} else if (ab_msg_quick_edit >= 0) {
-			strcpy(ab_msg_quick[ab_msg_quick_edit], ab_msg_text);
+			ab_quick_set((uint8_t)ab_msg_quick_edit, ab_msg_text);
 			ab_msg_quick_edit = -1;
 			ui_pop();
 			ui_toast("Gardé");

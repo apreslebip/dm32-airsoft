@@ -72,6 +72,11 @@ uint8_t ui_svc_zone_send(uint16_t zone, uint16_t pos, bool one, uint32_t dst, bo
 	return included;
 }
 
+bool ui_svc_zone_send_cancel(void)
+{
+	return zone_share_send_cancel();
+}
+
 // The offer's record, checked again here (it was checked when it came in; this is the copy the import reads)
 static bool offer_record(uint32_t serial, zone_share_offer_t *o, zsRecord_t *rec)
 {

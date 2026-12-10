@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // Messages on the radio: the text messages received (the radio's inbox) and those sent from Texte, newest first, four
-// rows at a time. Up / Down move (a received message is marked read when selected), P1 erases the selected one (held:
-// all; the simulator's * opens the quick settings before a screen sees it), Back returns, P2 opens the apps
+// rows at a time. Up / Down move (a received message is marked read when selected), * erases the selected one (held:
+// all), Back returns, P2 opens the apps
 #include <stdio.h>
 #include <string.h>
 #include "ab_msg.h"
@@ -69,7 +69,7 @@ static void draw(void)
 	static ui_msg_t msg;
 	build();
 	memset(&m, 0, sizeof m);
-	strcpy(m.del_key, "P1");
+	strcpy(m.del_key, "*");
 	// as the simulator's WIN(): the selected row stays in the four shown
 	int first = sel - AB_MSGS_ROWS + 1;
 	if (first > list_n - AB_MSGS_ROWS)
@@ -129,7 +129,7 @@ static bool key(const input_event_t *ev)
 		if (list_n > 0)
 			sel = (uint8_t)((sel + (ev->value > 0 ? 1u : list_n - 1u)) % list_n);
 		return true;
-	case ACT_NAV_LEFT:
+	case ACT_QUICK:
 		if (ev->gesture == GESTURE_LONG) {
 			erase_all();
 			sel = 0;

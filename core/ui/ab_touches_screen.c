@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // Touches on the radio: what a press of SK1 or SK2 does (Settings > Keys, core/input/keyassign.h). P1 switches between
-// the two keys (the simulator takes a press of the key itself), Up / Down or the knob move, OK assigns. The functions
-// the radio has no key action for say so
+// the two keys (the simulator takes a press of the key itself), Up / Down or the knob move, OK assigns. Discret, Noter,
+// Couper widget and Ecrire msg are ours (ab_keys.h), the others the radio's key assignment
 #include <stdio.h>
+#include "ab_keys.h"
 #include "ab_set.h"
 #include "board.h"
 #include "input/keyassign.h"
@@ -11,7 +12,7 @@
 #include "ui_svc.h"
 
 #if CONFIG_KEY_ASSIGN
-// ab_touches_fns as KEYFN_*, -1 none yet: Discret, Noter, Couper widget, Ecrire msg
+// ab_touches_fns as KEYFN_*, -1 ours (ours[]) or none on this build
 static const int8_t fns[AB_TOUCHES_FNS] = { KEYFN_MONITOR, KEYFN_NONE, KEYFN_SCAN, -1, KEYFN_POWER,
 #if CONFIG_DUAL_WATCH
 					    KEYFN_AB,
@@ -20,16 +21,25 @@ static const int8_t fns[AB_TOUCHES_FNS] = { KEYFN_MONITOR, KEYFN_NONE, KEYFN_SCA
 #endif
 					    -1, -1, -1 };
 #endif
+// ab_touches_fns as ours (ab_sk_fn_t), AB_SK_RADIO for the radio's
+static const uint8_t ours[AB_TOUCHES_FNS] = { AB_SK_RADIO, AB_SK_RADIO, AB_SK_RADIO, AB_SK_DISCRET, AB_SK_RADIO, AB_SK_RADIO,
+					      AB_SK_NOTER, AB_SK_WIDGET, AB_SK_ECRIRE };
 static ab_touches_t m;
 
+#if CONFIG_KEY_ASSIGN
 // The setting of the key's press (UI_SET_KEY_FIRST + 2 * role, the side keys' roles first)
 static uint8_t key_id(void)
 {
 	return (uint8_t)(UI_SET_KEY_FIRST + 2u * m.key);
 }
+#endif
 
 static uint8_t current(void)
 {
+	uint8_t o = ab_sk_get(m.key);
+	for (uint8_t i = 0; o != AB_SK_RADIO && i < AB_TOUCHES_FNS; i++)
+		if (ours[i] == o)
+			return i;
 #if CONFIG_KEY_ASSIGN
 	int32_t v = ui_svc_setting_get(key_id());
 	for (uint8_t i = 0; i < AB_TOUCHES_FNS; i++)
@@ -58,6 +68,15 @@ static void assign(void)
 	static char toast[40];
 	uint8_t id = key_id();
 	int8_t fn = fns[m.sel];
+	if (ours[m.sel] != AB_SK_RADIO) {
+		if (!ab_sk_set(m.key, ours[m.sel])) {
+			ui_toast("Pas encore sur la radio");
+			return;
+		}
+		snprintf(toast, sizeof toast, "SK%u : %s", (unsigned)(m.key + 1u), ab_touches_fns[m.sel]);
+		ui_toast(toast);
+		return;
+	}
 	if (m.key >= board.side_key_count || fn < 0 || !ui_svc_key_offered(id, fn)) {
 		ui_toast("Pas encore sur la radio");
 		return;
@@ -68,6 +87,7 @@ static void assign(void)
 	}
 	ui_apply_setting(id, fn);
 	ui_svc_apply(id, fn);
+	ab_sk_clear(m.key);
 	snprintf(toast, sizeof toast, "SK%u : %s", (unsigned)(m.key + 1u), ab_touches_fns[m.sel]);
 	ui_toast(toast);
 #else

@@ -8,6 +8,7 @@
 
 # Other digital modes: nobody on the field runs them
 CONFIG_AB_UI ?= y
+CONFIG_SWEEP ?= y
 CONFIG_P25 ?= n
 CONFIG_NXDN ?= n
 # Trunking and repeater roaming: no trunked system or repeater network on a game site

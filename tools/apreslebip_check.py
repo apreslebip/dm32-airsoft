@@ -63,7 +63,7 @@ html,body{margin:0!important;padding:0!important;background:#000!important;overf
 	rep("\n\ndraw();DSN(document);\n}", """
 
 draw();DSN(document);
-{const m=location.hash.match(/^#ref=(.*)$/);if(m){const st=JSON.parse(decodeURIComponent(m[1]),(k,v)=>typeof v==='string'&&/^T-\\d+$/.test(v)?1e12-+v.slice(2):v);Object.assign(S,st);draw();}}
+{const m=location.hash.match(/^#ref=(.*)$/);if(m){const st=JSON.parse(decodeURIComponent(m[1]),(k,v)=>typeof v==='string'&&/^T-\\d+$/.test(v)?1e12-+v.slice(2):v);Object.assign(S,st);applyTheme();draw();}}
 }""")
 	open(out, "w", encoding="utf-8").write(s)
 

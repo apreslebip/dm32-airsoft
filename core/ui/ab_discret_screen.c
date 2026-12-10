@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// The discreet mode on the radio: the backlight down to its lowest and the key beeps off while this screen is up;
-// the radio goes on listening and PTT still transmits. The LEDs stay as the radio core drives them (no setting turns
-// them off). Back held goes Home without the screen seeing the key (ui_app_key), so Home has to call
+// The discreet mode on the radio: the backlight down to its lowest, the key beeps off and the LEDs dark
+// (ui_svc_leds_dark) while this screen is up; the radio goes on listening and PTT still transmits. Back held goes
+// Home without the screen seeing the key (ui_app_key), so Home has to call
 // ab_discret_leave(); Back here leaves too, so the radio is never left dark with no way out
 #include <stdio.h>
 #include <string.h>
@@ -55,6 +55,7 @@ static void enter(void)
 	key_tones = ui_svc_setting_get(UI_SET_KEY_TONES);
 	ui_svc_apply(UI_SET_KEY_TONES, 0);
 	ui_brightness_override(1);	// 0 is "no override": 1 % is the lowest
+	ui_svc_leds_dark(true);
 }
 
 void ab_discret_leave(void)
@@ -64,6 +65,7 @@ void ab_discret_leave(void)
 	on = false;
 	ui_svc_apply(UI_SET_KEY_TONES, key_tones);
 	ui_brightness_override(0);
+	ui_svc_leds_dark(false);
 }
 
 static bool key(const input_event_t *ev)

@@ -20,3 +20,6 @@ typedef struct {
 } ab_nf_t;
 
 void ab_nf_draw(const ab_nf_t *m);
+// Open the wizard on a frequency to save (Notes > Ranger): ab_nf_preset, then ui_push(SCR_AB_NF, AB_NF_FROM_NOTE)
+#define AB_NF_FROM_NOTE	0xFFFFu
+void ab_nf_preset(uint32_t hz, uint16_t ctcss_dhz);

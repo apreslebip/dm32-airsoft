@@ -48,7 +48,7 @@ static const flow_t flows[] = {
 	{ "right 7 down down down down down ok", "ab-info" },
 	{ "right 7 down down down down down down ok", "ab-langue" },
 	{ "right 5 ok ok", "ab-partage3" },
-	{ "right 5 ok ok ok", "ab-envoi" },
+	{ "right 5 ok ok ptt", "ab-envoi" },	// PTT sends the list
 };
 
 static int fails;
@@ -94,8 +94,10 @@ int main(int argc, char **argv)
 			printf("FAIL %s: long BACK doesn't reach Home (%s)\n", f->screen, st.screen);
 			fails++;
 		}
+		// PTT transmits, except where the screen sends what it shows with it (a message, a list)
+		bool sends = strcmp(f->screen, "ab-relire") == 0 || strcmp(f->screen, "ab-partage3") == 0;
 		snprintf(path, sizeof path, "%s pttdown", f->path);
-		if (go(path, &st, err, sizeof err) && sim_view()->state != RS_TX && sim_view()->state != RS_TX_DENIED) {
+		if (!sends && go(path, &st, err, sizeof err) && sim_view()->state != RS_TX && sim_view()->state != RS_TX_DENIED) {
 			printf("FAIL %s: PTT didn't transmit\n", f->screen);
 			fails++;
 		}

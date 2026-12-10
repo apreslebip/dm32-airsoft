@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // The Texte app on the radio (apps menu item 1): the four quick messages and "Ecrire un message", sent as DMR text
-// to the talk target, or with the knob to a talkgroup of the channel's RX group list. Up / Down move, OK opens the
+// to the talk target, or with the knob to a talkgroup of the channel's RX group list or a player heard (ab_team.h).
+// The quick messages are the store's (ab_store.h). Up / Down move, OK opens the
 // review (relire) or the typing screen (ecrire), OK held edits a quick message, # opens the history (msgs), P2 the
 // apps, Back returns. Also what the other Texte screens share: the destination, the text, the messages sent from here
 #include <stdio.h>
 #include <string.h>
 #include "ab_msg.h"
+#include "ab_team.h"
 #include "codeplug/codeplug.h"
 #include "hal_time.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
 #include "ui_svc.h"
 
-#define DEST_MAX	12	// the talk target, then the RX group list's talkgroups
+#define DEST_MAX	16	// the talk target, the RX group list's talkgroups, then the players heard that fit
 
 ab_msg_dest_t ab_msg_to;
 char ab_msg_text[AB_MSG_LEN * 2 + 1];
 int8_t ab_msg_quick_edit = -1;
-// The simulator's quick messages; editable here (OK held), kept until the radio is switched off
-char ab_msg_quick[AB_QUICK_N][AB_QUICK_LEN + 1] = { "EN POSITION", "AU DEPART", "RAS", "RECU" };
+static ab_msg_dest_t preset;	// id 0: none
 
 static ab_msg_dest_t dests[DEST_MAX];
 static uint8_t dest_n, dest_i, sel;
@@ -48,8 +49,25 @@ void ab_msg_dest_line(ab_dest_t *d, bool count, const char *text)
 	}
 }
 
-// Where a message can go from this channel: the talk target first, then the talkgroups of its RX group list. On FM,
-// the channel's name and no ID (a send says why it can't)
+void ab_msg_dest_preset(uint32_t id, bool group, const char *name)
+{
+	preset.id = id;
+	preset.group = group;
+	snprintf(preset.name, sizeof preset.name, "%s", name);
+}
+
+#if CONFIG_DMR
+static bool dest_has(uint32_t id, bool group)
+{
+	for (uint8_t k = 0; k < dest_n; k++)
+		if (dests[k].id == id && dests[k].group == group)
+			return true;
+	return false;
+}
+#endif
+
+// Where a message can go from this channel: the talk target first, then the talkgroups of its RX group list, then the
+// players heard, nearest first (privately). On FM, the channel's name and no ID (a send says why it can't)
 static void dests_build(void)
 {
 	const radio_view_t *v = ui_view();
@@ -71,10 +89,7 @@ static void dests_build(void)
 				contact_t c;
 				if (!codeplug_contact(l.contacts[i], &c) || c.type != CONTACT_GROUP)
 					continue;
-				bool dup = false;
-				for (uint8_t k = 0; k < dest_n; k++)
-					dup |= dests[k].group && dests[k].id == c.id;
-				if (dup)
+				if (dest_has(c.id, true))
 					continue;
 				d = &dests[dest_n++];
 				d->id = c.id;
@@ -82,13 +97,37 @@ static void dests_build(void)
 				snprintf(d->name, sizeof d->name, "%s", c.name);
 			}
 		}
+		ab_team_mate_t p;
+		for (uint8_t i = 0; dest_n < DEST_MAX && ab_team_get(i, &p); i++) {
+			if (dest_has(p.id, false))
+				continue;
+			d = &dests[dest_n++];
+			d->id = p.id;
+			d->group = false;
+			ab_team_name(&p, d->name, sizeof d->name);
+		}
 	}
 #endif
 	if (dest_n == 0) {
 		dest_n = 1;
 		snprintf(dests[0].name, sizeof dests[0].name, "%s", v->ch.name);
 	}
-	ab_msg_to = dests[0];
+	// a destination asked for (Fiche: Message): selected, first if the channel's list doesn't have it
+	if (preset.id != 0) {
+		uint8_t k = 0;
+		while (k < dest_n && !(dests[k].id == preset.id && dests[k].group == preset.group))
+			k++;
+		if (k == dest_n) {
+			k = 0;
+			memmove(&dests[1], &dests[0], (size_t)(DEST_MAX - 1) * sizeof dests[0]);
+			dests[0] = preset;
+			if (dest_n < DEST_MAX)
+				dest_n++;
+		}
+		dest_i = k;
+		preset.id = 0;
+	}
+	ab_msg_to = dests[dest_i];
 }
 
 uint8_t ab_msg_sent_count(void) { return sent_n; }
@@ -140,7 +179,8 @@ static void draw(void)
 	memset(&m, 0, sizeof m);
 	ab_msg_dest_line(&m.d, false, "");
 	m.sel = sel;
-	memcpy(m.quick, ab_msg_quick, sizeof m.quick);
+	for (uint8_t i = 0; i < AB_QUICK_N; i++)
+		snprintf(m.quick[i], sizeof m.quick[i], "%s", ab_quick_get(i));
 	ab_texte_draw(&m);
 }
 
@@ -171,13 +211,15 @@ static bool key(const input_event_t *ev)
 			if (sel == AB_QUICK_N) {
 				ab_msg_text[0] = '\0';
 				ui_push(SCR_AB_ECRIRE, 0);
+			} else if (ab_quick_get(sel)[0] == '\0') {
+				ui_toast("Message vide");
 			} else {
-				snprintf(ab_msg_text, sizeof ab_msg_text, "%s", ab_msg_quick[sel]);
+				snprintf(ab_msg_text, sizeof ab_msg_text, "%s", ab_quick_get(sel));
 				ui_push(SCR_AB_RELIRE, 0);
 			}
 		} else if (ev->gesture == GESTURE_LONG && sel < AB_QUICK_N) {
 			ab_msg_quick_edit = (int8_t)sel;
-			snprintf(ab_msg_text, sizeof ab_msg_text, "%s", ab_msg_quick[sel]);
+			snprintf(ab_msg_text, sizeof ab_msg_text, "%s", ab_quick_get(sel));
 			ui_push(SCR_AB_ECRIRE, 0);
 		}
 		return true;
