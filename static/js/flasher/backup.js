@@ -17,10 +17,10 @@
 // firmware_now.kind: "rfoundry", or "openfw" for a radio backed up on another open firmware before the install
 // (openfw.js: radio_type, git, built, flash_id from its radio info). Nothing here leaves the user's computer: the bundle is built in the page and saved as a download.
 
-import { equal, hex, sha256 } from "./bytes.js?v=526c99ff34";
-import { zip, unzip } from "./zip.js?v=526c99ff34";
-import { debugLinkReader } from "./readers.js?v=526c99ff34";
-import { parseRadioInfo, flashBytes } from "./link.js?v=526c99ff34";
+import { equal, hex, sha256 } from "./bytes.js?v=a30d7e49df";
+import { zip, unzip } from "./zip.js?v=a30d7e49df";
+import { debugLinkReader } from "./readers.js?v=a30d7e49df";
+import { parseRadioInfo, flashBytes } from "./link.js?v=a30d7e49df";
 
 export const FORMAT = "rfoundry-backup/1";
 // Bundles made before the project was renamed: same layout, the old format id and firmware kind

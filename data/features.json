@@ -1230,6 +1230,21 @@
    "notes": "Needs SCAN. Without it, only the debug link's dual watch (two channels of one zone)."
   },
   {
+   "name": "SWEEP",
+   "title": "Sweep: signal strength across a window of frequencies, a CTCSS search on one, FM station seek (Scope, Copy, FM radio)",
+   "group": "Radio and voice",
+   "help": "receiver sweeps: signal strength over a window of frequencies, the CTCSS tone of a signal, broadcast FM seek (core/radio/sweep.c, docs/spec/radio-features.md 2.3)",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-1701": "not measured",
+    "MD-380": "not measured"
+   },
+   "notes": "Off by default; the airsoft variant turns it on"
+  },
+  {
    "name": "BEEP",
    "title": "Beeps and alert tones",
    "group": "Radio and voice",
@@ -1700,6 +1715,21 @@
     "MD-380": "2,224"
    },
    "notes": "Up to 9 keys"
+  },
+  {
+   "name": "AB_UI",
+   "title": "Après le bip: Home and the screens of its web simulator in place of the radio's own (the airsoft variant)",
+   "group": "Radio and voice",
+   "help": "Après le bip: Home and the screens of the web simulator (dm32/index.html) in place of the radio's own; the airsoft variant turns it on (core/ui/ab_*.c)",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {
+    "DM-1701": "not measured",
+    "MD-380": "not measured"
+   },
+   "notes": "Off by default; the airsoft variant turns it on"
   },
   {
    "name": "CHANNEL_LIST",

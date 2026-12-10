@@ -9,7 +9,7 @@
 // map the names to [hardware] variants codes. The page writes a vendor firmware set only to
 // a radio whose model its .spi names, and RadioFoundry only to a variant that runs this board's image.
 
-import { u32le, sleep } from "./bytes.js?v=526c99ff34";
+import { u32le, sleep } from "./bytes.js?v=a30d7e49df";
 
 export class AnytoneError extends Error {}
 

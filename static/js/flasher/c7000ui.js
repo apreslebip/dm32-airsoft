@@ -15,29 +15,29 @@
 // it is written, and a second pass checks them all; a failed or interrupted install is resumed by running it again
 // (only what still differs is written).
 
-import { h, t, HOME, notice, button, panel, progressBar, logBox, download, filePicker, localTime, partNames, spinner } from "./dom.js?v=526c99ff34";
-import { hex, sha256, sleep } from "./bytes.js?v=526c99ff34";
-import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts, CABLES } from "./link.js?v=526c99ff34";
-import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, RX2_F, ROM_REPEAT, hasRomFlag } from "./stub.js?v=526c99ff34";
-import * as c7 from "./c7000.js?v=526c99ff34";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=526c99ff34";
-import { pickProblem } from "./explain.js?v=526c99ff34";
-import { upgradeSlot } from "./c7000v1.js?v=526c99ff34";
-import { radioTop, hasNoScreen } from "./radiotop.js?v=526c99ff34";
-import { putBlob, getBlob } from "./codecsave.js?v=526c99ff34";
-import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=526c99ff34";
-import { register } from "./backends.js?v=526c99ff34";
-import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=526c99ff34";
-import { confirmNoCodec } from "./nocodec.js?v=526c99ff34";
-import { acceptVariant } from "./variantdialogs.js?v=526c99ff34";
-import { versionText, writable } from "./variant.js?v=526c99ff34";
-import { Usmart, stockVersion, stockName } from "./usmart.js?v=526c99ff34";
-import { Iap, socPages, checkInstallImage } from "./iap.js?v=526c99ff34";
-import { BfLoader } from "./bfloader.js?v=526c99ff34";
-import { errorNotice, reportLine, reportButton } from "../report.js?v=526c99ff34";
-import * as diag from "../diag.js?v=526c99ff34";
-import { fromSerialInfo, isCh340 } from "./adapter.js?v=526c99ff34";
-import * as crumbs from "./trail.js?v=526c99ff34";
+import { h, t, HOME, notice, button, panel, progressBar, logBox, download, filePicker, localTime, partNames, spinner } from "./dom.js?v=a30d7e49df";
+import { hex, sha256, sleep } from "./bytes.js?v=a30d7e49df";
+import { SerialStream, Link, CableError, probe, serialSupported, serialApi, knownRadioPort, grantedPorts, CABLES } from "./link.js?v=a30d7e49df";
+import { Stub, stubImages, univForBoard, StubError, DONE_LED, MEM, RX2_F, ROM_REPEAT, hasRomFlag } from "./stub.js?v=a30d7e49df";
+import * as c7 from "./c7000.js?v=a30d7e49df";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js?v=a30d7e49df";
+import { pickProblem } from "./explain.js?v=a30d7e49df";
+import { upgradeSlot } from "./c7000v1.js?v=a30d7e49df";
+import { radioTop, hasNoScreen } from "./radiotop.js?v=a30d7e49df";
+import { putBlob, getBlob } from "./codecsave.js?v=a30d7e49df";
+import { makeBundle, describeFirmware, bundleName } from "./backup.js?v=a30d7e49df";
+import { register } from "./backends.js?v=a30d7e49df";
+import { makeStockRoutes, variantVerdict, noCodecNotice } from "./iapui.js?v=a30d7e49df";
+import { confirmNoCodec } from "./nocodec.js?v=a30d7e49df";
+import { acceptVariant } from "./variantdialogs.js?v=a30d7e49df";
+import { versionText, writable } from "./variant.js?v=a30d7e49df";
+import { Usmart, stockVersion, stockName } from "./usmart.js?v=a30d7e49df";
+import { Iap, socPages, checkInstallImage } from "./iap.js?v=a30d7e49df";
+import { BfLoader } from "./bfloader.js?v=a30d7e49df";
+import { errorNotice, reportLine, reportButton } from "../report.js?v=a30d7e49df";
+import * as diag from "../diag.js?v=a30d7e49df";
+import { fromSerialInfo, isCh340 } from "./adapter.js?v=a30d7e49df";
+import * as crumbs from "./trail.js?v=a30d7e49df";
 
 const CH340 = 0x1A86;
 const ROM_WAIT = 180000;		// how long the page listens for the boot ROM per try
@@ -228,7 +228,7 @@ function chainSlots(left) {
 	const at = CHAIN.indexOf(ch.stage);
 	const first = S().first || { radio: S().radio, firmware: S().firmware };
 	const maps = ch.maps || {};
-	const kb = (fw) => `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`;
+	const kb = (fw) => `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`;
 	const head = (title, text) => {
 		const note = h("span", { class: "small muted" }, text);
 		return { el: h("h3", { class: "chain-head" }, title, " ", note), note };
@@ -963,7 +963,7 @@ function backupOptions(want, { firstInstall = false, text = (k) => t(`flash.c7.b
 			showNote();
 		} }),
 		h("span", {}, h("b", {}, title), h("span", { class: "why" }, why, " ", times[k] = h("span", { "data-time": k }))), h("span"));
-	const mb = (n) => `${n / 0x100000} MB`;
+	const mb = (n) => t("flash.unit.mb", { size: n / 0x100000 });
 	const calSpan = calLayout()?.area || 0x2000;	// the codeplug area, or the two copies
 	const spans = { progmem: ["progmem", progSize()], cal: [dataMem(), calSpan], q128: [dataMem(), dataSize()] };
 	const refresh = () => { for (const [k, el] of Object.entries(times)) el.textContent = readTime(...spans[k]); };
@@ -1339,7 +1339,7 @@ async function saveBundle() {
 	const fwNow = c.rfoundry ? { kind: "rfoundry", git: c.rfoundry.git, codec: c.rfoundry.codec, features: c.rfoundry.features } : { kind: c.analysis?.firmware === "stock" ? "stock" : "unknown",
 		version: c.analysis?.codec ? `with the ${String(c.analysis.codec.profile.tag).padStart(3, "0")} codec` : null };
 	const meta = { radio: { board: S().radio.id, name: S().radio.name, model: S().radio.model, chip: null, jedec: c.jedec }, firmware_now: fwNow, contents: parts.map((p) => p.what).join("+"),
-		notes: [t(dataMem() === "nand" ? "flash.c7.bundle_note_nand" : "flash.c7.bundle_note", { progmem: `${progSize() / 0x100000} MB`, data: `${dataSize() / 0x100000} MB` })],
+		notes: [t(dataMem() === "nand" ? "flash.c7.bundle_note_nand" : "flash.c7.bundle_note", { progmem: t("flash.unit.mb", { size: progSize() / 0x100000 }), data: t("flash.unit.mb", { size: dataSize() / 0x100000 }) })],
 		// the NAND sectors whose ECC failed: nand.bin holds them as the chip does, uncorrected (Stub.dump)
 		...(c.q128 && c.nandEcc?.length ? { nand_ecc: c.nandEcc.map((a) => `0x${a.toString(16)}`) } : {}) };
 	const bytes = await makeBundle(meta, parts, { git: S().data.site.git, url: location.origin });
@@ -1524,7 +1524,7 @@ function writeOne() {
 	}, { primary: true });
 	const writeLeft = h("div", {}, cableBanner(),
 			h("dl", { class: "kv-list" },
-				h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`),
+				h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`),
 				h("dt", {}, t("flash.c7.write.codec")), h("dd", {}, what)),
 			d.mode === "none" ? noCodecNotice(c.analysis?.notRead) : null,
 			h("div", { class: "notice" }, h("p", {}, h("b", {}, t("flash.c7.write.careful"))), h("p", {}, t(hasLed() ? "flash.c7.write.careful_text" : "flash.c7.write.careful_text_noled"))),

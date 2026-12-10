@@ -15,18 +15,18 @@
 //
 // Neither ever writes the vendor loader, so update mode always remains.
 
-import { h, t, notice, button, panel, progressBar, spinner } from "./dom.js?v=526c99ff34";
-import { sleep } from "./bytes.js?v=526c99ff34";
-import * as c7 from "./c7000.js?v=526c99ff34";
-import { Usmart, stockName, buildsFor, mayTry, UNKNOWN_BUILD } from "./usmart.js?v=526c99ff34";
-import { trimTail, Iap, socPages, telling } from "./iap.js?v=526c99ff34";
-import { variantCode, verdict, writable, groups } from "./variant.js?v=526c99ff34";
-import * as diag from "../diag.js?v=526c99ff34";
-import { CodecError } from "./c7000.js?v=526c99ff34";
-import { errorNotice, reportLine } from "../report.js?v=526c99ff34";
-import { radioPicture, holdKeys } from "./radiotop.js?v=526c99ff34";
-import { confirmNoCodec } from "./nocodec.js?v=526c99ff34";
-import { acceptVariant, identifyLink } from "./variantdialogs.js?v=526c99ff34";
+import { h, t, notice, button, panel, progressBar, spinner } from "./dom.js?v=a30d7e49df";
+import { sleep } from "./bytes.js?v=a30d7e49df";
+import * as c7 from "./c7000.js?v=a30d7e49df";
+import { Usmart, stockName, buildsFor, mayTry, UNKNOWN_BUILD } from "./usmart.js?v=a30d7e49df";
+import { trimTail, Iap, socPages, telling } from "./iap.js?v=a30d7e49df";
+import { variantCode, verdict, writable, groups } from "./variant.js?v=a30d7e49df";
+import * as diag from "../diag.js?v=a30d7e49df";
+import { CodecError } from "./c7000.js?v=a30d7e49df";
+import { errorNotice, reportLine } from "../report.js?v=a30d7e49df";
+import { radioPicture, holdKeys } from "./radiotop.js?v=a30d7e49df";
+import { confirmNoCodec } from "./nocodec.js?v=a30d7e49df";
+import { acceptVariant, identifyLink } from "./variantdialogs.js?v=a30d7e49df";
 
 const ERASE_TAU_MS = 4000;	// the erase bar's time constant: about 60 % of its way in 4 s
 const LISTEN_MS = 180000;	// how long the page waits for update mode
@@ -392,7 +392,7 @@ export function makeStockRoutes(host) {
 			notices: d.mode === "none" ? [noCodecNotice(true)] : [],
 			confirm: async () => (await acceptVariant(variantVerdict(S(), boardId())))
 				&& (d.mode !== "none" || confirmNoCodec(() => { S().c7none = false; ctx.back(); })),
-			rows: [[t("flash.c7.write.firmware"), `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`], [t("flash.c7.write.codec"), what]],
+			rows: [[t("flash.c7.write.firmware"), `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`], [t("flash.c7.write.codec"), what]],
 			report: { task: "install", source: fw.origin || "", radio: boardId(), firmware: String(fw.manifest.version || ""),
 				variant: fw.variant || fw.manifest.variant || (fw.manifest.dev_build ? "dev" : ""), features: fw.manifest.features || "", build: fw.build || null },
 			done: t(TEXTS[protocol()].ok), name: `rfoundry_${boardId()}.bin`, onDone: () => ctx.next() });
@@ -439,7 +439,7 @@ export function makeStockRoutes(host) {
 			p.el = h("section", { class: "both-step" }, h("h3", { class: "both-head" }, h("span", { class: "both-n" }, String(i + 1)), " ", t(`flash.both.${p.key}`), " ", p.state), p.body);
 		}
 		const box = panel(t("flash.c7.write.title"), cableBanner(),
-			h("dl", { class: "kv-list" }, h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`),
+			h("dl", { class: "kv-list" }, h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${t("flash.unit.kb", { size: Math.round(fw.image.length / 1024) })})`),
 				h("dt", {}, t("flash.c7.write.codec")), h("dd", {}, what)),
 			...parts.map((p) => p.el), careful, h("details", { class: "small" }, h("summary", {}, t("flash.c7.log")), c.log.el));
 		const left = () => S().c7 !== c || !box.isConnected;
