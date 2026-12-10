@@ -8,8 +8,8 @@
 // index, names coded through a dictionary; about 40 % of format N, and written against the database it replaces so
 // unchanged pages stay the same bytes. Image addresses as in image.js.
 
-import { FL } from "./image.js?v=5c98a7a845";
-import { foldLetters } from "./fields.js?v=5c98a7a845";
+import { FL } from "./image.js?v=ab6e90aa29";
+import { foldLetters } from "./fields.js?v=ab6e90aa29";
 
 export const AREA1 = FL + 0x30000;
 export const AREA1_SIZE = 0x40000;

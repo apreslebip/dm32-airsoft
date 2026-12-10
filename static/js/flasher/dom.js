@@ -2,8 +2,8 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // The flasher page's DOM helpers and strings, shared by app.js and the views beside it (c7000ui.js).
 
-import { note } from "../diag.js?v=5c98a7a845";
-import { page, LANG } from "../i18n.js?v=5c98a7a845";
+import { note } from "../diag.js?v=ab6e90aa29";
+import { page, LANG } from "../i18n.js?v=ab6e90aa29";
 
 // the page's strings (../i18n.js): t(key, fmt), tOr(key, repository text), num(n) and date(d, options) in its language
 export const { t, num } = page;
