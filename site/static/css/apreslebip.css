@@ -41,12 +41,27 @@
 }
 
 body { font: var(--font-size)/var(--line) var(--font-sans); background: var(--bg); color: var(--text); }
+/* the page in the middle of the window, both ways: short steps sit centered, long ones scroll */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 48px 0; }
+
+/* two columns: the firmware and the radio on the left, the tasks then the steps on the right; one column narrow */
+.ab-layout { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 32px; display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 72px; align-items: center; }
+.ab-layout > section { padding: 0; margin: 0; max-width: none; }
+.ab-name { font: 600 22px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: var(--accent); margin: 0 0 14px; }
+.ab-name b { color: var(--text); font-weight: 600; }
+.ab-radio { display: block; height: 300px; width: auto; margin-top: 36px; }
+@media (max-width: 860px) {
+	.ab-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 0 20px; }
+	.ab-radio { display: none; }
+	main { justify-content: flex-start; }
+}
 h1, h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; letter-spacing: 0; }
 h1 { font-size: var(--h1); line-height: 1.05; margin: 0; }
 h2 { font-size: var(--h2); }
 a { color: var(--accent); }
 
-.page-head { padding-top: 40px; padding-bottom: 8px; }
 .page-head .lead { color: var(--muted); font-size: 17px; margin: 10px 0 0; }
 .page-head.compact .lead { display: none; }
 
@@ -57,6 +72,16 @@ a { color: var(--accent); }
 .choice { background: none; border: 1px solid var(--border); padding: 14px 16px; text-align: left; }
 .choice:hover { border-color: var(--text); background: none; }
 .choice strong { font: 600 17px var(--font-sans); }
+/* the tasks: a number as on the radio's apps, the title and its line, a chevron */
+.choice-list { gap: 10px; }
+.choice-list .choice { display: grid; grid-template-columns: 34px minmax(0, 1fr) 20px; grid-template-rows: auto auto;
+	column-gap: 14px; row-gap: 2px; align-items: center; padding: 16px 18px; }
+.choice-list .choice-num { grid-row: 1 / 3; font: 600 30px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: var(--muted); }
+.choice-list .choice strong { grid-column: 2; }
+.choice-list .choice .small { grid-column: 2; font-size: 15px; }
+.choice-list .choice-go { grid-column: 3; grid-row: 1 / 3; font-size: 26px; color: var(--muted); text-align: right; }
+.choice-list .choice:hover { border-color: var(--accent); }
+.choice-list .choice:hover .choice-num, .choice-list .choice:hover .choice-go { color: var(--accent); }
 .choice[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .notice { border-left-width: 3px; }
 

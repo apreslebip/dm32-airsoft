@@ -908,18 +908,29 @@ function startView() {
 	const choice = (task, icon) => h("button", { class: "choice", type: "button", onclick: () => {
 		S.task = task;
 		S.step = 0;
-		// compact: the one radio is the install's first step, so it starts at the build
-		if (compact() && task === "install" && onlyRadio()) {
+		// compact: the one radio is the first step of an install or a restart, so they start after it
+		if (compact() && (task === "install" || task === "restart") && onlyRadio()) {
 			selectRadio(onlyRadio());
 			S.step = 1;
 		}
 		render();
 	} }, h("strong", {}, `${icon} ${t(`flash.task.${task}`)}`), h("span", { class: "small muted" }, t(`flash.task.${task}.text`)));
-	if (compact())
+	if (compact()) {
+		// numbered as the radio numbers its apps; the card's title and one line, a chevron
+		const numbered = (el, n) => {
+			if (!el) return null;
+			const title = el.querySelector("strong");
+			title.textContent = title.textContent.replace(/^\S+\s/, "");
+			el.prepend(h("span", { class: "choice-num", "aria-hidden": "true" }, String(n)));
+			el.append(h("span", { class: "choice-go", "aria-hidden": "true" }, "›"));
+			return el;
+		};
+		const cards = [choice("update", "⟳"), choice("install", "⤓"), originalChoice(), choice("restart", "⏻")].filter(Boolean);
 		return h("div", { class: "flasher" },
 			...support,
-			h("div", { class: "choice-grid" }, choice("update", "⟳"), choice("install", "⤓"), originalChoice(), choice("restart", "⏻")),
+			h("div", { class: "choice-grid choice-list" }, cards.map((c, i) => numbered(c, i + 1))),
 			S.sim ? h("p", { class: "small muted" }, h("a", { href: "#", onclick: (e) => { e.preventDefault(); location.hash = ""; location.reload(); } }, t("flash.sim.leave"))) : null);
+	}
 	return h("div", { class: "flasher" },
 		...support,
 		panel(t("flash.start.title"),

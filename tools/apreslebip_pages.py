@@ -19,7 +19,7 @@ import shutil
 
 BOARD = "dm32"
 VARIANT = "airsoft"
-NAME = "DM-32 Airsoft"
+NAME = "FieldDM"		# the firmware's name on this page (and on the radio: FW_NAME, core/config.h)
 REPO = "https://github.com/apreslebip/dm32-airsoft"
 UPSTREAM = "https://github.com/radiofoundry/radiofoundry"
 LANG = "fr"		# the page's language: site/i18n/fr.json, built under fr/
@@ -38,12 +38,19 @@ def save(p, d):
 
 # The page's own texts, shorter than the site's: a quick utility page (the catalog's keys, in the page's i18n data)
 SHORT = {
-	"flash.task.update.text": "La radio a déjà DM-32 Airsoft : elle passe à la dernière version. Canaux et réglages gardés.",
-	"flash.task.install.text": "Première fois : remplace le firmware Baofeng par DM-32 Airsoft.",
+	"flash.task.update.text": "La radio a déjà %s : elle passe à la dernière version. Canaux et réglages gardés." % NAME,
+	"flash.task.install.text": "Première fois : remplace le firmware Baofeng par %s." % NAME,
 	"flash.original.text": "Remet le firmware Baofeng. Canaux et étalonnage gardés.",
 	"flash.task.restart": "Radio bloquée",
 	"flash.task.restart.text": "Restée en mode mise à jour : la redémarre.",
 }
+
+
+def css_version():
+	"""The stylesheet's own hash in its URL, as the site does for its files: a changed sheet is never served from cache"""
+	import hashlib
+	with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "static", "css", "apreslebip.css"), "rb") as f:
+		return hashlib.sha256(f.read()).hexdigest()[:10]
 
 
 def compact(h):
@@ -53,16 +60,26 @@ def compact(h):
 		'<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
 		'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600'
 		'&family=IBM+Plex+Sans:wght@400;600&display=swap">\n'
-		'<link rel="stylesheet" href="../static/css/apreslebip.css">\n</head>', 1)
+		'<link rel="stylesheet" href="../static/css/apreslebip.css?v=%s">\n</head>' % css_version(), 1)
+	# FieldDM's icon (static/img/fielddm.svg) in place of RadioFoundry's
+	h = re.sub(r'<link rel="(icon|apple-touch-icon)"[^>]*>\s*', "", h)
+	h = h.replace("</head>", '<link rel="icon" href="../static/img/fielddm.svg" type="image/svg+xml">\n</head>', 1)
 	h = sub1(r'<title>.*?</title>', '<title>Firmware de la radio · %s</title>' % NAME, h)
 	h = sub1(r'<header class="site-header">.*?</header>\s*', "", h)	# no header: the title says it
-	h = sub1(r'(<section class="wrap section page-head">).*?(</section>)',
-		r'\1\n\t<h1>Firmware de la radio</h1>\n\t<p class="lead">Chrome ou Edge sur un ordinateur, câble de '
-		r'programmation branché.</p>\n\2', h)
-	h = sub1(r'<dialog id="beta-notice".*?</dialog>\s*', "", h)	# no beta notice: the page is for players told in person
+	# two columns on a wide window: the firmware and the radio on the left, the tasks then the steps on the right
+	h = sub1(r'<section class="wrap section page-head">.*?</section>.*?(<section class="wrap section">.*?</section>)',
+		r'<div class="ab-layout">\n<section class="page-head">\n\t<p class="ab-name">Field<b>DM</b></p>\n'
+		r'\t<h1>Firmware de la radio</h1>\n\t<p class="lead">Chrome ou Edge sur un ordinateur, câble de '
+		r'programmation branché.</p>\n\t<img class="ab-radio" src="../static/img/radios/dm32-frame.svg" alt="">\n</section>\n'
+		r'\1\n</div>', h)
+	h = re.sub(r'<dialog id="beta-notice".*?</dialog>\s*', "", h, flags=re.S)	# no beta notice: the page is for players told in person
 	h = sub1(r'<footer class="site-footer">.*?</footer>', "", h)	# no footer: LICENSE.txt ships with the page
 	m = re.search(r'(<script type="application/json" id="i18n">)(.*?)(</script>)', h, flags=re.S)
 	data = json.loads(m.group(2))
+	# the page names the firmware by our name: what it calls RadioFoundry is FieldDM
+	for k, v in data.items():
+		if isinstance(v, str):
+			data[k] = v.replace("RadioFoundry", NAME)
 	for k, v in SHORT.items():
 		if k not in data:
 			raise SystemExit("the page has no text %s" % k)
