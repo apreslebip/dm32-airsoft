@@ -1464,6 +1464,12 @@ function buildView() {
 				image));
 	};
 	draw();
+	// compact, one build and no build service: nothing to choose here, so it goes on by itself the first time (Back
+	// from the next step shows it, with its Next)
+	if (compact() && S.task === "install" && S.data.variants.length === 1 && !API && !S.autoBuild) {
+		S.autoBuild = true;
+		setTimeout(go, 0);
+	}
 	// a redraw replaces the buttons: put the focus back on the one that was used
 	const focusInfo = (name) => wrap.querySelector(`[aria-controls="tip-${name}"]`)?.focus();
 	wrap.addEventListener("click", () => { if (S.openTip) { S.openTip = null; draw(); } });

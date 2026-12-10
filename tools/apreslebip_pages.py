@@ -43,6 +43,10 @@ SHORT = {
 	"flash.original.text": "Remet le firmware Baofeng. Canaux et étalonnage gardés.",
 	"flash.task.restart": "Radio bloquée",
 	"flash.task.restart.text": "Restée en mode mise à jour : la redémarre.",
+	"flash.c7.connect.step_cable": "Branchez le câble sur la prise micro de la radio et sur l’ordinateur.",
+	"flash.c7.connect.step_choose": "Cliquez sur « Choisir le câble », puis choisissez-le dans la liste.",
+	"flash.c7.visual.cable": "Radio allumée ou éteinte, peu importe.",
+	"flash.c7.connect.why_off": "Puis cliquez sur « La radio est éteinte ».",
 }
 
 
@@ -180,6 +184,10 @@ def main():
 	with open(os.path.join(a.out, "index.html"), "w") as f:
 		f.write('<!doctype html><meta charset="utf-8"><title>%s</title><meta http-equiv="refresh" content="0; url=flash/">'
 			'<a href="flash/">%s</a>\n' % (NAME, NAME))
+	# our stylesheet and icon from the source, so a change shows without building the whole site again
+	here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "static")
+	shutil.copy(os.path.join(here, "css", "apreslebip.css"), os.path.join(a.out, "static", "css", "apreslebip.css"))
+	shutil.copy(os.path.join(here, "img", "fielddm.svg"), os.path.join(a.out, "static", "img", "fielddm.svg"))
 	open(os.path.join(a.out, ".nojekyll"), "w").close()
 	shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "LICENSE"), os.path.join(a.out, "LICENSE.txt"))
 	print("pages: %s" % a.out)
