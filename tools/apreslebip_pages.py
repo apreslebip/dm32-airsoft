@@ -74,7 +74,7 @@ def compact(h):
 	h = sub1(r'<section class="wrap section page-head">.*?</section>.*?(<section class="wrap section">.*?</section>)',
 		r'<div class="ab-layout">\n<section class="page-head">\n\t<p class="ab-name">Field<b>DM</b></p>\n'
 		r'\t<h1>Firmware de la radio</h1>\n\t<p class="lead">Chrome ou Edge sur un ordinateur, câble de '
-		r'programmation branché.</p>\n\t<img class="ab-radio" src="../static/img/radios/dm32-frame.svg" alt="">\n</section>\n'
+		r'programmation branché.</p>\n</section>\n'
 		r'\1\n</div>', h)
 	h = re.sub(r'<dialog id="beta-notice".*?</dialog>\s*', "", h, flags=re.S)	# no beta notice: the page is for players told in person
 	h = sub1(r'<footer class="site-footer">.*?</footer>', "", h)	# no footer: LICENSE.txt ships with the page

@@ -853,7 +853,9 @@ function render() {
 	app.append(h("div", { class: "nav-bar" },
 		h("div", { class: "nav-back" },
 			// not out of a step the backend can't leave half way (a second chip's install after the first's)
-			S.step > 0 && !(S.radio && backend().noBack?.(step)) ? button("← " + t("flash.back"), () => { S.step--; render(); }) : null,
+			// compact: Back goes to the page's start, from any step
+			compact() ? button("← " + t("flash.back"), () => reset())
+				: S.step > 0 && !(S.radio && backend().noBack?.(step)) ? button("← " + t("flash.back"), () => { S.step--; render(); }) : null,
 			h("button", { class: "btn btn-quiet", type: "button", onclick: () => reset() }, t("flash.start_over")),
 			// on every step: a page stuck waiting on the radio shows no error, so no error's report button either
 			// (#446). The done step has its own; the stylesheet hides this one while the step shows another
