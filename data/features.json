@@ -6,7 +6,8 @@
   "Bench",
   "Host link and USB",
   "User interface",
-  "Storage"
+  "Storage",
+  "Other"
  ],
  "features": [
   {
@@ -1730,6 +1731,18 @@
     "MD-380": "not measured"
    },
    "notes": "Off by default; the airsoft variant turns it on"
+  },
+  {
+   "name": "AB_POSITION",
+   "title": "AB_POSITION",
+   "group": "Other",
+   "help": "Après le bip: the position sent to the command post (the Position app): every few minutes and after 15 m moved, a Cursor on Target event with the radio's role, one UDP datagram on the DMR channel (needs AB_UI and DMR; core/ui/ab_cmd_screen.c, core/ui/ab_cot.c)",
+   "needs": {
+    "all": [],
+    "any": []
+   },
+   "bytes": {},
+   "notes": ""
   },
   {
    "name": "CHANNEL_LIST",
