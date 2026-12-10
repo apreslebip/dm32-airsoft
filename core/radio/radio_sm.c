@@ -9681,7 +9681,9 @@ static bool sweep_free(const radio_sm_t *sm)
 		return false;
 	}
 #if CONFIG_SCAN
-	if (scan_on(&sm->scan)) {
+	// A scan is refused, dual watch is not: the main loop skips the scan service while the sweep has the receiver,
+	// so the watch holds still and goes on from its channel when the sweep gives it back
+	if (scan_on(&sm->scan) && !dual_running(sm)) {
 		return false;
 	}
 #endif
