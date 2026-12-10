@@ -76,3 +76,27 @@ static void d_fm(void) { stub("FM"); }
 __attribute__((weak)) const ui_scr_def_t ab_fm_screen = { .name = "ab-fm", .flags = SF_FIELD, .draw = d_fm };
 static void d_nf(void) { stub("NF"); }
 __attribute__((weak)) const ui_scr_def_t ab_nf_screen = { .name = "ab-nf", .flags = SF_FIELD, .draw = d_nf };
+
+// The hooks of ab_hooks.h, until a module defines them
+#include "ab_hooks.h"
+__attribute__((weak)) void ab_view_tick(const radio_view_t *v, uint32_t now_ms) { (void)v; (void)now_ms; }
+__attribute__((weak)) bool ab_ptt_wanted(void) { return false; }
+__attribute__((weak)) bool ab_key_first(const input_event_t *ev) { (void)ev; return false; }
+__attribute__((weak)) void ab_home_reached(void) {}
+
+// The store of ab_store.h, until ab_store.c keeps it
+#include "ab_store.h"
+__attribute__((weak)) bool ab_note_add(uint32_t hz, uint16_t ctcss_dhz, const char *name)
+{
+	(void)hz; (void)ctcss_dhz; (void)name;
+	return false;
+}
+__attribute__((weak)) uint8_t ab_note_count(void) { return 0; }
+__attribute__((weak)) bool ab_note_get(uint8_t i, ab_note_t *out) { (void)i; (void)out; return false; }
+__attribute__((weak)) void ab_note_delete(uint8_t i) { (void)i; }
+__attribute__((weak)) const char *ab_quick_get(uint8_t i) { (void)i; return ""; }
+__attribute__((weak)) void ab_quick_set(uint8_t i, const char *text) { (void)i; (void)text; }
+__attribute__((weak)) uint8_t ab_station_count(void) { return 0; }
+__attribute__((weak)) uint32_t ab_station_get(uint8_t i) { (void)i; return 0; }
+__attribute__((weak)) bool ab_station_add(uint32_t hz) { (void)hz; return false; }
+__attribute__((weak)) void ab_station_delete(uint8_t i) { (void)i; }

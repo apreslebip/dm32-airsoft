@@ -23,6 +23,7 @@
 #include "ab_home_radio.h"
 #include "ab_msg.h"
 #include "ab_fm.h"
+#include "ab_hooks.h"
 #endif
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
@@ -1363,6 +1364,7 @@ void ui_home_draw(void)
 	// Home, whatever the way (Back held skips the screens' keys): the backlight, the beeps and A come back
 	ab_discret_leave();
 	ab_fm_leave();
+	ab_home_reached();
 	// the simulator's transmit and receive screens while PTT is held or a DMR call comes in
 	static ab_call_t c;
 	if (ab_call_from_view(view, &ui_st, &c)) {
@@ -2308,6 +2310,15 @@ void ui_app_key(const input_event_t *ev)
 		return;
 	if (ev->action == ACT_PTT)
 		ptt_held = ev->gesture == GESTURE_DOWN;	// PTT sends only DOWN and UP (raw edges)
+#if CONFIG_AB_UI
+	// one of our screens took PTT from the radio (ui_svc_ptt_block) to act on it: sending what it shows
+	if (ev->action == ACT_PTT && ab_ptt_wanted() && ui_scr[stack[sp].scr]->key != NULL) {
+		ui_scr[stack[sp].scr]->key(ev);
+		return;
+	}
+	if (ab_key_first(ev))
+		return;
+#endif
 	if (ev->action == ACT_PTT || ev->action == ACT_MONITOR || ev->action == ACT_TONE_BURST)
 		return;		// the input layer already sent these to the radio
 	// While PTT keys the radio the digit keys do nothing: no Find, channel entry or speed dial under the TX screen.
@@ -2674,6 +2685,9 @@ void ui_app_set_view(const radio_view_t *v)
 // events' banner text and buffers) sits under every key path as well
 __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 {
+#if CONFIG_AB_UI
+	ab_view_tick(v, now_ms);
+#endif
 	static uint32_t serial_seen;
 	static uint8_t battery_seen;
 	ui_app_set_view(v);
