@@ -144,3 +144,4 @@ a { color: var(--accent); }
 	.ab-layout:has(.c7-grid .radio-top) #flasher > .panel > h2, .ab-layout:has(.c7-grid .radio-top) .c7-grid > * { grid-column: 1; grid-row: auto; }
 	.ab-layout:has(.c7-grid .radio-top) .c7-grid > .radio-top { max-width: 240px; margin: 0 auto 16px; }
 }
+#flasher.ab-pass { visibility: hidden; }

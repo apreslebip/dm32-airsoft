@@ -1470,7 +1470,15 @@ function buildView() {
 	// from the next step shows it, with its Next)
 	if (compact() && S.task === "install" && S.data.variants.length === 1 && !API && !S.autoBuild) {
 		S.autoBuild = true;
-		setTimeout(go, 0);
+		// not shown on the way through: the start leads straight to the next step (an error shows this one)
+		app.classList.add("ab-pass");
+		setTimeout(async () => {
+			try {
+				await go();
+			} finally {
+				app.classList.remove("ab-pass");
+			}
+		}, 0);
 	}
 	// a redraw replaces the buttons: put the focus back on the one that was used
 	const focusInfo = (name) => wrap.querySelector(`[aria-controls="tip-${name}"]`)?.focus();
