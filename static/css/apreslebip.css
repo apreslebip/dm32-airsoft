@@ -1,0 +1,127 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Après le bip */
+/*
+ * The install page in Après le bip's look (tools/apreslebip_pages.py adds it after site.css): the colors and fonts of
+ * the project's pages (dm32/index.html, board/index.html), flat bordered blocks, square corners, one column.
+ */
+:root, :root[data-theme="light"] {
+	color-scheme: light;
+	--font-sans: "IBM Plex Sans", system-ui, sans-serif;
+	--font-size: 17px;
+	--line: 1.6;
+	--h1: 44px;
+	--h2: 26px;
+	--h3: 1.05rem;
+	--wrap: 720px;
+	--gutter: 20px;
+	--radius: 2px;
+	--radius-sm: 2px;
+	--shadow: none;
+
+	--bg: #ECEDE6;
+	--surface: #ECEDE6;
+	--surface-2: #E2E4DA;
+	--text: #1D211C;
+	--muted: #5E6458;
+	--faint: #5E6458;
+	--border: #C9CCBF;
+	--accent: #D9541E;
+	--accent-text: #ECEDE6;
+	--accent-soft: color-mix(in srgb, #D9541E 12%, #ECEDE6);
+	--link: #D9541E;
+	--focus: #D9541E;
+	--code-bg: #E2E4DA;
+	--ok: #3F7A4A;
+	--ok-soft: color-mix(in srgb, #3F7A4A 12%, #ECEDE6);
+	--warn: #B8860B;
+	--warn-soft: color-mix(in srgb, #B8860B 12%, #ECEDE6);
+	--bad: #B3261E;
+	--bad-soft: color-mix(in srgb, #B3261E 12%, #ECEDE6);
+	--info-soft: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		color-scheme: dark;
+		--bg: #151813;
+		--surface: #151813;
+		--surface-2: #1E221B;
+		--text: #E6E8DF;
+		--muted: #9BA290;
+		--faint: #9BA290;
+		--border: #363B31;
+		--accent: #F07A43;
+		--accent-text: #151813;
+		--accent-soft: color-mix(in srgb, #F07A43 14%, #151813);
+		--link: #F07A43;
+		--focus: #F07A43;
+		--code-bg: #1E221B;
+		--ok: #6FB27B;
+		--ok-soft: color-mix(in srgb, #6FB27B 14%, #151813);
+		--warn: #E0B341;
+		--warn-soft: color-mix(in srgb, #E0B341 14%, #151813);
+		--bad: #F2766B;
+		--bad-soft: color-mix(in srgb, #F2766B 14%, #151813);
+		--info-soft: transparent;
+		--shadow: none;
+	}
+}
+
+body { font: var(--font-size)/var(--line) var(--font-sans); background: var(--bg); color: var(--text); }
+h1, h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; letter-spacing: 0; }
+h1 { font-size: var(--h1); line-height: 1.05; margin: 0; }
+h2 { font-size: var(--h2); }
+a { color: var(--accent); }
+
+.page-head { padding-top: 40px; padding-bottom: 8px; }
+.page-head .lead { color: var(--muted); font-size: 17px; margin: 10px 0 0; }
+.page-head.compact .lead { display: none; }
+
+/* blocks: flat, a 1 px rule, square corners */
+.panel, .choice, .notice, dialog.confirm, .stepper li, details.feature-group { box-shadow: none; border-radius: var(--radius); }
+.panel { background: none; border: 1px solid var(--border); }
+.choice-grid { grid-template-columns: 1fr; gap: 8px; }
+.choice { background: none; border: 1px solid var(--border); padding: 14px 16px; text-align: left; }
+.choice:hover { border-color: var(--text); background: none; }
+.choice strong { font: 600 17px var(--font-sans); }
+.choice[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.notice { border-left-width: 3px; }
+
+/* buttons as the project's tabs: 600 14px, a rule, the main one filled with ink */
+.btn { font: 600 14px var(--font-sans); padding: 7px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+	background: none; color: var(--text); box-shadow: none; }
+.btn:hover { background: none; border-color: var(--text); }
+.btn-primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn-primary:hover { background: var(--text); filter: none; opacity: .88; }
+.btn-quiet { border-color: transparent; color: var(--muted); }
+
+/* one page to scroll: no step counter, the panels flat on the page */
+.stepper { display: none; }
+.nav-bar { border: none; padding: 0; background: none; }
+
+dialog.confirm, .stepper li, details.feature-group { box-shadow: none; border-radius: var(--radius); }
+.panel { background: none; border: 1px solid var(--border); }
+.choice-grid { grid-template-columns: 1fr; gap: 8px; }
+.choice { background: none; border: 1px solid var(--border); padding: 14px 16px; text-align: left; }
+.choice:hover { border-color: var(--text); background: none; }
+.choice strong { font: 600 17px var(--font-sans); }
+.choice[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.notice { border-left-width: 3px; }
+
+/* buttons as the project's tabs: 600 14px, a rule, the main one filled with ink */
+.btn { font: 600 14px var(--font-sans); padding: 7px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+	background: none; color: var(--text); box-shadow: none; }
+.btn:hover { background: none; border-color: var(--text); }
+.btn-primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn-primary:hover { background: var(--text); filter: none; opacity: .88; }
+.btn-quiet { border-color: transparent; color: var(--muted); }
+
+/* the steps: a quiet line of names, the current one in ink */
+.stepper li { background: none; border: none; padding: 0 10px 0 0; }
+.stepper li::before { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 50%; }
+.stepper li[aria-current] { color: var(--text); }
+.stepper li[aria-current]::before { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+dialog.confirm { border: 1px solid var(--border); background: var(--bg); color: var(--text); max-width: 34rem; }
+
+.site-footer { background: none; border-top: 1px solid var(--border); margin-top: 40px; color: var(--muted); }
