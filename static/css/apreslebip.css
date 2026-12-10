@@ -118,3 +118,6 @@ a { color: var(--accent); }
 #flasher .panel > h2 { font-size: 32px; line-height: 1.1; margin: 0 0 16px; }
 .radio-top .rt-caption { font: 400 15px/1.4 var(--font-sans); color: var(--muted); }
 .radio-top .rt-caption span { font-weight: 400; }
+/* the drawing of the radio starts level with the first instruction */
+.c7-grid > :first-child > :first-child, #flasher .c7-grid ol.steps:first-child { margin-top: 0; }
+.c7-grid .radio-top, .c7-grid .rt-pic, .c7-grid .rt-img { margin-top: 0; }
