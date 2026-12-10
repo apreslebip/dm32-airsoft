@@ -2,18 +2,18 @@
   "format": "rfoundry-release/1",
   "board": "dm32",
   "board_name": "Baofeng DM-32UV",
-  "version": "v26.12.6",
-  "git": "84ac8c35",
-  "git_full": "84ac8c359de02e265846e24aa3446134d92fe028",
+  "version": "v26.12.7",
+  "git": "3bb0f732",
+  "git_full": "3bb0f7326e28b1009788bd55b7f83562f4f7476a",
   "image": {
-    "file": "rfoundry-dm32-airsoft-v26.12.6.bin",
-    "size": 596268,
-    "sha256": "d92afa9fb332cc39fb9c7cc6ca9acffeeed70f1cc0a034e6901dde6e313f11e3"
+    "file": "rfoundry-dm32-airsoft-v26.12.7.bin",
+    "size": 596692,
+    "sha256": "d98f5cab127f50d295fdc0bb4b28dc867a7a9588bbb958a5fdb628fc3a60e0b3"
   },
   "ranges": [
     {
       "addr": "0x0300C000",
-      "size": 596268
+      "size": 596692
     }
   ],
   "sectors": [
@@ -37,5 +37,5 @@
   "toolchain": "csky-elf-gcc (GCC) 14.2.0",
   "variant": "airsoft",
   "off": "USB_SERIAL_REQUEST,DMR_PRIVACY,DMR_AES,DMR_TMS,DMR_ARS,DMR_LRRP,DMR_ROAMING,DMR_TRUNK,DMR_TRUNK_TX,DMR_TRUNK_SUPL,DMR_TRUNK_GW,VOICE_CAPTURE,DMR_IP_GATEWAY,DMR_UDP_COMPRESS,NET_TCP,NET_KISS,NET_HTTP,NET_HTTP_GZIP,NET_WEBCTL,NET_RIGCTL,NET_APRSIS,MDNS,TFTP,TFTP_IDDB,DMR_CONTROL_STATION,SNMP,SFR,SFR_DUALPATH_RX,SFR_CWID,NET_PPP,HOTSPOT,HOTSPOT_SPLIT,DEBUGLINK_DMRIP,BACKLIGHT_TEST,LANG_ES,LANG_IT,LANG_ZH,CJK_GLYPHS,LANG_DEFAULT_ES,LANG_DEFAULT_IT,LANG_DEFAULT_ZH,VIBRATE,BT_PTT,APRS,APRS_AFSK,APRS_DMR,APRS_RX,APRS_IGATE,GPS_SKY,SATELLITE_TLE,P25,P25_TRUNK,NXDN,NXDN_SCRAMBLER,AIR_RAW",
-  "git_time": 1796863721
+  "git_time": 1796900806
 }
