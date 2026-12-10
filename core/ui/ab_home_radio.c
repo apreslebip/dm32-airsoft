@@ -8,6 +8,7 @@
 #include "ab_call.h"
 #include "ab_home_radio.h"
 #include "ui_svc.h"
+#include "radio/scan.h"
 
 static void copy(char *d, size_t n, const char *s)
 {
@@ -148,12 +149,25 @@ void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m)
 		copy(m->bar_left, sizeof m->bar_left, "Lire");
 		copy(m->bar_right_key, sizeof m->bar_right_key, "⌂");
 		copy(m->bar_right, sizeof m->bar_right, "Marquer lu");
+	} else if (s->locked) {
+		copy(m->bar_left_key, sizeof m->bar_left_key, "#");
+		copy(m->bar_left, sizeof m->bar_left, "Maintenir : deverr.");
+	} else if (ab_scan_hit(v, s)) {
+		// the scan stopped on a signal: P1 notes it, * skips it
+		copy(m->bar_left, sizeof m->bar_left, "Noter");
+		copy(m->bar_right_key, sizeof m->bar_right_key, "*");
+		copy(m->bar_right, sizeof m->bar_right, "Ignorer");
 	} else {
-		copy(m->bar_left, sizeof m->bar_left, "Réglages");
-		m->bar_left_card = on;
+		copy(m->bar_left, sizeof m->bar_left, s->scanning ? "Liste" : "Réglages");
+		m->bar_left_card = s->scanning ? 0 : on;
 		copy(m->bar_right_key, sizeof m->bar_right_key, "P2");
 		copy(m->bar_right, sizeof m->bar_right, "Menu");
 	}
+}
+
+bool ab_scan_hit(const radio_view_t *v, const ui_state_t *s)
+{
+	return s->scanning && (v->state == RS_RX || v->scan_phase == SCAN_PH_HOLD);
 }
 
 #if CONFIG_DMR

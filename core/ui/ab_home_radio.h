@@ -8,4 +8,7 @@
 
 void ab_home_from_view(const radio_view_t *v, const ui_state_t *s, ab_home_t *m);
 // The transmit or receive screen for the view: false when neither is up (idle, an FM reception, a refused PTT)
-bool ab_call_from_view(const radio_view_t *v, const ui_state_t *s, ab_call_t *c);
+bool ab_call_from_view(const radio_view_t *v, const ui_state_t *s, ab_call_t *c);// The scan is stopped on a signal (Home offers to note it)
+bool ab_scan_hit(const radio_view_t *v, const ui_state_t *s);
+
+

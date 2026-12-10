@@ -24,6 +24,8 @@
 #include "ab_msg.h"
 #include "ab_fm.h"
 #include "ab_hooks.h"
+#include "ab_store.h"
+#include <stdio.h>
 #endif
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
@@ -1177,12 +1179,30 @@ static bool ab_home_key(const input_event_t *ev)
 		return true;
 	}
 	switch (ev->action) {
-	case ACT_NAV_LEFT:		// P1
-		if (ui_st.unread > 0)
+	case ACT_NAV_LEFT:		// P1: read, note what the scan stopped on, the scan's list, or the card's settings
+		if (ui_st.unread > 0) {
 			ui_push(SCR_AB_MSGS, 0);
-		else
+		} else if (ab_scan_hit(view, &ui_st)) {
+			uint16_t tone = view->ch.mode == RADIO_MODE_FM && view->ch.rx_tone.type == TONE_CTCSS ?
+				view->ch.rx_tone.value : 0;
+			static char noted[24];
+			if (ab_note_add(view->ch.rx_hz, tone, "")) {
+				snprintf(noted, sizeof noted, "Noté · n° %u", (unsigned)ab_note_count());
+				ui_toast(noted);
+			} else
+				ui_toast("Pas de place pour la note");
+		} else if (ui_st.scanning) {
+			ui_push(SCR_AB_SCANLIST, 0);
+		} else {
 			ui_push(SCR_AB_TILES, 0);
+		}
 		return true;
+	case ACT_QUICK:			// *: skip what the scan stopped on
+		if (ab_scan_hit(view, &ui_st)) {
+			ui_toast(ui_svc_scan_skip() ? "Ignoré" : "Pas de saut ici");
+			return true;
+		}
+		return false;
 	case ACT_NAV_RIGHT:		// P2
 		ui_push(SCR_AB_APPS, 0);
 		return true;
