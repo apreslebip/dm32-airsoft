@@ -96,3 +96,14 @@ a { color: var(--accent); }
 /* one page to scroll: no step counter, the panels flat on the page */
 .stepper { display: none; }
 .nav-bar { border: none; border-top: 1px solid var(--border); border-radius: 0; padding: 12px 0; background: var(--bg); }
+
+/* the bar under a step: Back as a quiet link on the left, the step's one action on the right; no start over or report */
+.nav-back .btn-quiet, .nav-report { display: none; }
+.nav-back .btn { border-color: transparent; color: var(--muted); padding-left: 0; }
+.nav-back .btn:hover { color: var(--text); border-color: transparent; }
+
+/* a task under way: one centered column, the step's own drawing of the radio (it shows the radio's state), the
+   secondary help folds left out */
+.ab-layout:has(.page-head.compact) { grid-template-columns: minmax(0, 1fr); max-width: 760px; gap: 20px; }
+.page-head.compact .ab-radio { display: none; }
+#flasher details.small { display: none; }

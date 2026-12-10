@@ -18,52 +18,52 @@
 // on its stock firmware (no hardware; for trying the flow), #sim=<board> for one that already runs RadioFoundry, #sim for the
 // first radio on stock firmware. The fake is built from the board's data.
 
-import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=9ad4c2b296";
-import { unzip } from "./zip.js?v=9ad4c2b296";
-import * as stockfw from "./stockfw.js?v=9ad4c2b296";
-import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=9ad4c2b296";
-import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=9ad4c2b296";
-import { confirmNoCodec } from "./nocodec.js?v=9ad4c2b296";
-import { acceptVariant } from "./variantdialogs.js?v=9ad4c2b296";
-import { makePlan, KEEP, MERGE } from "./plan.js?v=9ad4c2b296";
-import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=9ad4c2b296";
-import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=9ad4c2b296";
-import { verify, segments, forDevBuild } from "./manifest.js?v=9ad4c2b296";
-import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=9ad4c2b296";
-import { Link, LinkError, CableError, SerialStream, RFOUNDRY_USB, RFOUNDRY_NET, CABLES, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, noDeviceChosen, knownRadioPort } from "./link.js?v=9ad4c2b296";
-import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=9ad4c2b296";
-import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=9ad4c2b296";
-import { Selection, secondSelection } from "./select.js?v=9ad4c2b296";
-import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=9ad4c2b296";
-import { tooBig } from "./buildfit.js?v=9ad4c2b296";
-import { suggestPack, packCode, startCode, startLanguages, startLanguage, setStartLanguage } from "./langsuggest.js?v=9ad4c2b296";
-import { readBootKey } from "./bootkey.js?v=9ad4c2b296";
-import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=9ad4c2b296";
-import { FakeRadio, FakeVersionRadio, simulation, randomBytes, rng } from "./fake.js?v=9ad4c2b296";
-import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning } from "./dom.js?v=9ad4c2b296";
-import { stepHistory } from "./stephistory.js?v=9ad4c2b296";
-import * as c7ui from "./c7000ui.js?v=9ad4c2b296";
-import * as atui from "./anytoneui.js?v=9ad4c2b296";
-import { variantWarning, variantVerdict } from "./iapui.js?v=9ad4c2b296";
-import { groups as variantGroups, recordFor, cardForName, variantForBoard } from "./variant.js?v=9ad4c2b296";
-import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=9ad4c2b296";
-import { APP_ENTRY } from "./iap.js?v=9ad4c2b296";
-import { slotBytes, locateCodec, lowPart } from "./c7000.js?v=9ad4c2b296";
-import { Stub, StubError } from "./stub.js?v=9ad4c2b296";
-import { F4Stub, f4Image, f4StubEntry, registerShort, withCodec } from "./f4stub.js?v=9ad4c2b296";
-import { f4LoaderReader } from "./readers.js?v=9ad4c2b296";
-import * as openfw from "./openfw.js?v=9ad4c2b296";
-import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=9ad4c2b296";
-import * as diag from "../diag.js?v=9ad4c2b296";
-import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter } from "../report.js?v=9ad4c2b296";
-import * as adapter from "./adapter.js?v=9ad4c2b296";
-import * as crumbs from "./trail.js?v=9ad4c2b296";
-import { missingApi, kitPanel, kitLine, supportNotices } from "./manual.js?v=9ad4c2b296";
-import { showBetaNotice } from "./beta.js?v=9ad4c2b296";
-import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=9ad4c2b296";
-import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=9ad4c2b296";
-import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=9ad4c2b296";
-import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=9ad4c2b296";
+import { hex, sha256, toHex, fromHex, startsWith, sleep } from "./bytes.js?v=95f154aec7";
+import { unzip } from "./zip.js?v=95f154aec7";
+import * as stockfw from "./stockfw.js?v=95f154aec7";
+import { openVendorFile, describe as describeVendorFile, analysisCandidate, offerFile, logId, whyNot } from "./vendorfile.js?v=95f154aec7";
+import { pickProblem, errorProblem, vendorContext, supportedFiles, foldSupported, keepNote, nowFor, nowChoice, OFFER } from "./explain.js?v=95f154aec7";
+import { confirmNoCodec } from "./nocodec.js?v=95f154aec7";
+import { acceptVariant } from "./variantdialogs.js?v=95f154aec7";
+import { makePlan, KEEP, MERGE } from "./plan.js?v=95f154aec7";
+import { radioPicture, holdKeys, hasNoScreen } from "./radiotop.js?v=95f154aec7";
+import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js?v=95f154aec7";
+import { verify, segments, forDevBuild } from "./manifest.js?v=95f154aec7";
+import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js?v=95f154aec7";
+import { Link, LinkError, CableError, SerialStream, RFOUNDRY_USB, RFOUNDRY_NET, CABLES, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, browserErrorKey, noDeviceChosen, knownRadioPort } from "./link.js?v=95f154aec7";
+import { readRadio, makeBundle, openBundle, bundleFolder, notBundle, bundleName, describeFirmware, CODEPLUG_SPAN } from "./backup.js?v=95f154aec7";
+import { targets, planInternal, planStock, codeplugSectors, writeCodeplug, codeplugLayout } from "./restore.js?v=95f154aec7";
+import { Selection, secondSelection } from "./select.js?v=95f154aec7";
+import { codecPresent, decideCodec, DecisionError } from "./decide.js?v=95f154aec7";
+import { tooBig } from "./buildfit.js?v=95f154aec7";
+import { suggestPack, packCode, startCode, startLanguages, startLanguage, setStartLanguage } from "./langsuggest.js?v=95f154aec7";
+import { readBootKey } from "./bootkey.js?v=95f154aec7";
+import { codecSegments, loadCodec, readCodec, saveCodec } from "./codecsave.js?v=95f154aec7";
+import { FakeRadio, FakeVersionRadio, simulation, randomBytes, rng } from "./fake.js?v=95f154aec7";
+import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, stopBars, logBox, notice, button, spinner, panel, localTime, partNames, barsRunning } from "./dom.js?v=95f154aec7";
+import { stepHistory } from "./stephistory.js?v=95f154aec7";
+import * as c7ui from "./c7000ui.js?v=95f154aec7";
+import * as atui from "./anytoneui.js?v=95f154aec7";
+import { variantWarning, variantVerdict } from "./iapui.js?v=95f154aec7";
+import { groups as variantGroups, recordFor, cardForName, variantForBoard } from "./variant.js?v=95f154aec7";
+import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js?v=95f154aec7";
+import { APP_ENTRY } from "./iap.js?v=95f154aec7";
+import { slotBytes, locateCodec, lowPart } from "./c7000.js?v=95f154aec7";
+import { Stub, StubError } from "./stub.js?v=95f154aec7";
+import { F4Stub, f4Image, f4StubEntry, registerShort, withCodec } from "./f4stub.js?v=95f154aec7";
+import { f4LoaderReader } from "./readers.js?v=95f154aec7";
+import * as openfw from "./openfw.js?v=95f154aec7";
+import { register, backendOf, bundleBackend, allBackends } from "./backends.js?v=95f154aec7";
+import * as diag from "../diag.js?v=95f154aec7";
+import { initReporting, reportLine, reportingActive, errorNotice, reportButton, setAdapter } from "../report.js?v=95f154aec7";
+import * as adapter from "./adapter.js?v=95f154aec7";
+import * as crumbs from "./trail.js?v=95f154aec7";
+import { missingApi, kitPanel, kitLine, supportNotices } from "./manual.js?v=95f154aec7";
+import { showBetaNotice } from "./beta.js?v=95f154aec7";
+import { DROP_OK, START_KEEP, currentBuild, planUpdate } from "./update.js?v=95f154aec7";
+import { readDfuInfo, choiceFor, hwoptAction, pendingHwopt, majorsFor, runsOriginal, BOOTLOADER } from "./origversion.js?v=95f154aec7";
+import { readOriginal, deviceKind, spiSeconds, Guard } from "./origbackup.js?v=95f154aec7";
+import { toSerial, CLICK_WAIT_MS } from "./netmode.js?v=95f154aec7";
 
 // ---------------------------------------------------------------------------------------------------------------
 // strings and DOM
@@ -1464,6 +1464,12 @@ function buildView() {
 				image));
 	};
 	draw();
+	// compact, one build and no build service: nothing to choose here, so it goes on by itself the first time (Back
+	// from the next step shows it, with its Next)
+	if (compact() && S.task === "install" && S.data.variants.length === 1 && !API && !S.autoBuild) {
+		S.autoBuild = true;
+		setTimeout(go, 0);
+	}
 	// a redraw replaces the buttons: put the focus back on the one that was used
 	const focusInfo = (name) => wrap.querySelector(`[aria-controls="tip-${name}"]`)?.focus();
 	wrap.addEventListener("click", () => { if (S.openTip) { S.openTip = null; draw(); } });
