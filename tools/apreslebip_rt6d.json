@@ -1,0 +1,50 @@
+{
+ "_about": "SPDX-License-Identifier: MIT. Copyright (c) 2026 Après le bip. The Radtel RT-6D PRO on the install page (tools/apreslebip_pages.py --radio rt6d): a radio with no RadioFoundry board yet, flashed and backed up by the radtel-update backend (site/static/js/flasher/radtelui.js). Every number is from docs/spec/hardware-rt6d.md section 2 and docs/spec/hardware-rt6d-cps.md sections 1-3; addresses in decimal (JSON): app_base 0x08002800, flash_end 0x08040000, image_size 0x3D800 (246 frames of 1 KB), RAM 0x20000000-0x2000C000 (48 KB), external flash 32 MB.",
+ "radio": {
+  "id": "rt6d",
+  "name": "Radtel RT-6D PRO",
+  "maker": "Radtel",
+  "model": "RT-6D PRO",
+  "also": [],
+  "kind": "handheld",
+  "status": "testing",
+  "image": "static/img/fielddm.svg",
+  "docs": { "hardware": "docs/spec/hardware-rt6d.md" },
+  "flash": {
+   "backend": "radtel-update",
+   "board": "rt6d",
+   "family": "radtel-update",
+   "link": "serial-cable",
+   "bootloader": [
+    "Turn the radio off and connect it to the computer with its programming cable.",
+    "Hold PTT.",
+    "Turn the radio on while you hold PTT, then release PTT."
+   ],
+   "bootloader_hold": ["ptt"],
+   "stock_versions": ["V2.09"],
+   "protect": []
+  },
+  "backup": { "stock": "full", "rfoundry": "none", "spi_size": 33554432 },
+  "variants": [],
+  "unsupported": [], "not_written": [], "unconfirmed": [], "default_off": {}, "looks": [], "config": {}, "required": []
+ },
+ "board": {
+  "id": "rt6d",
+  "name": "Radtel RT-6D PRO",
+  "family": "radtel-update",
+  "app_base": 134227968,
+  "flash_end": 134479872,
+  "restore_end": 134479872,
+  "debuglink_names": [],
+  "anytone_models": {},
+  "key_sha256": null,
+  "radtel": {
+   "image_size": 251904,
+   "ram": [536870912, 536920064],
+   "cps_blocks": [[8, 8], [16, 63], [112, 112], [120, 247], [376, 583], [792, 811], [832, 843], [856, 955], [960, 964], [968, 1015], [1016, 1019]],
+   "extra_blocks": [[0, 15]],
+   "calibration_blocks": [[0, 7]],
+   "stock_hex": "Radtel_6D_Update V2.09"
+  }
+ }
+}

@@ -39,6 +39,7 @@ The flasher is plain ES modules. The logic ports rfoundry, and the tests check t
 | `c7000.js` | HR_C7000 program flash: what a read holds, the codec found by content, the codec slot, what an install writes | `tools/hrc7000_codec.py` |
 | `fakec7000.js` | A simulated HR_C7000 radio: boot ROM window, RadioFoundry's debug link (VERSION, 0x1A), the stub, both flash chips and the Baofeng updater (`FakeBfLoader`) | `tools/serial_loader.py` `FakeBootloader` |
 | `usmart.js`, `iap.js`, `bfloader.js`, `iapui.js` | The stock side of an HR_C7000 radio, by protocol: the stub loaded through a stock debug console (USMART, `flash.stock_console`), the factory update mode write (IAP or the Baofeng updater, `flash.update_mode`) and their steps | `tools/serial_loader.py` (`bfloader.js`) |
+| `radtel.js`, `radtelui.js`, `fakeradtel.js` | The Radtel backend: the vendor CPS read session for the backup, the vendor update mode write, the image checks and the stock application taken out of the vendor update tool; its steps; a simulated radio for the tests and practice mode (below) | |
 | `c7000ui.js`, `radiotop.js` | The HR_C7000 backend: its steps (connect, back up and check, write, check) and the radio picture with its LED | |
 | `dom.js` | DOM helpers and strings shared by `app.js` and `c7000ui.js` | |
 | `app.js` | The page: the tasks, the shared steps and the `anyroad-dfu` backend | |
@@ -411,6 +412,7 @@ a radio, such as another bootloader protocol or a stock firmware's own read-back
 | `anyroad-dfu` | `usb-dfu` family (STM32F4 radios) | `app.js` (`dfu.js`, `f4stub.js`) |
 | `c7000-stub` | `serial-loader`, `serial-iap` and `boot-rom` families (HR_C7000 radios) | `c7000ui.js` (`stub.js`, `c7000.js`) |
 | `anytone-update` | `anytone-update` family (the vendor update mode on the radio's USB serial port) | `anytoneui.js` (`anytone.js`; `fakeanytone.js` for tests) |
+| `radtel-update` | a radio whose `flash-boards.json` entry has `radtel` (the vendor CPS read and update mode on the programming cable) | `radtelui.js` (`radtel.js`; `fakeradtel.js` for tests) |
 | `none` | any other | none: the radio is listed but grayed out |
 
 A radio without a backend the page knows gets `none`, so a family can come before its module. The
@@ -422,6 +424,34 @@ link reads the memories when none opens. A reader may also have `security()`, th
 STM32F4 loader's SREAD (stub-stm32f4.md 6.2), each register checked against the CRC the loader sends. A reader has `open(progress)` (false: not possible now, nothing changed),
 `used`, `read(mem, addr, n)` giving `{data, complete}`, `close()` and `abort()`. A new read-back protocol is a reader,
 and the bundle format and the backup step stay as they are.
+
+### The Radtel backend (`radtel-update`)
+
+For a radio with no RadioFoundry board yet: the install writes any application image the user picks, so the page can
+install a test or dump firmware before RadioFoundry runs on the radio. The radio's entry (`radios.json`,
+`flash-boards.json`) comes from the page tool (`tools/apreslebip_pages.py --radio`), not from `boards/`. The layout is
+the board's `radtel` entry: `image_size` (the area the update mode writes, from `app_base`), `ram` (the stack pointer's
+range), `cps_blocks` and `extra_blocks` (1 KB block ranges, inclusive) and `calibration_blocks`.
+
+| Task | Steps |
+|---|---|
+| Install | `radio`, `rt_backup` (required), `rt_image`, `rt_write`, `rt_done` |
+| Backup | `radio`, `rt_backup` |
+| Restore | `rt_stock`, `rt_write`, `rt_done` (the compact page's original firmware card) |
+| Restart | `radio`, `rt_restart` (power cycle, nothing sent) |
+
+| Part | What it does |
+|---|---|
+| Backup | The vendor CPS read session (enter, `52` reads, leave), radio on normally, DTR on: every `cps_blocks` block (one that fails three times ends the backup), then `extra_blocks` (two tries each; two blocks without an answer in a row end the attempt; the rest are noted), then the leave frame whatever happened. No write frame exists in `radtel.js`. The bundle (`rfoundry-backup/1`) holds `cps-memory.bin` (unread blocks FF) and `calibration.bin` (the extra blocks from block 0, `complete` when every calibration block came), and `backup.json` `radtel` lists the blocks read and those that failed |
+| Install gate | A backup taken now, or a backup file of this radio taken before (a radio already on another firmware no longer answers the CPS). A backup without the calibration stops the install until the user ticks that they accept it |
+| Image check | At most `image_size`; the initial stack pointer in `ram`; the reset, NMI and hard fault handlers Thumb addresses inside the image from `app_base`. Checked when picked and again just before the first byte |
+| Write | Connect frames, sent again every 250 ms until the first ACK (the user switches the radio on with PTT held; the interval, the 30 s limit and the 3 s wait for each later answer are this page's choice, not checked on a radio); ACKs to connect frames sent while it started count; the first and second ACK are answered with connect again, the third with start (three connect frames in all); then one frame per ACK, 50 ms after each, the whole area padded with 00; no end frame, no wait for a last ACK (a byte that comes within 1 s is logged, FF fails). More than three ACKs before start stops with nothing written. `00` and `32` are passed over |
+| Stock | The vendor update tool's HEX, found as UTF-16LE text from `:020000040800F2` to the first code unit that can't be HEX, or a `.hex` file: every record's checksum, data only inside the area, an end record, then the image check |
+
+The port opens without the send check (`SerialStream.open(port, baud, {sendCheck: false})`): the check writes 8 KB of
+FF, and how the radio takes stray bytes is not known. Nothing is read back after a write: the update mode has no read.
+`site/tests/radtel.test.mjs` checks the frames against the spec's bytes and runs both protocols against
+`fakeradtel.js`, which refuses anything outside them (`forbidden`); `site/tests/radtelui.test.mjs` runs the steps.
 
 ## Variant detection
 

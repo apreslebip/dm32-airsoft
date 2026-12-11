@@ -181,7 +181,8 @@ export class SerialStream {
 	// on a reply the host doesn't take for a while (drivers/usb/usb_device.c), so a 2 KB read could lose its tail
 	// A USB-serial programming cable gets the send check first (sendsData): one whose adapter takes no data fails here,
 	// as a cable fault, instead of in a later step as a radio that never answers
-	static async open(port, baudRate = 115200) {
+	// sendCheck false: no send check, for a radio whose firmware may take the check's bytes as data (radtelui.js)
+	static async open(port, baudRate = 115200, { sendCheck = true } = {}) {
 		const opening = (p) => within(p, limits.open).then((r) => {
 			if (r !== LATE) return;
 			note("serial port did not open", `${limits.open} ms`);
@@ -200,7 +201,7 @@ export class SerialStream {
 				await opening(port.open(opts));
 			}
 		};
-		if (usbSerialChip(port.getInfo?.()) && !(port instanceof UsbSerialPort)) {
+		if (sendCheck && usbSerialChip(port.getInfo?.()) && !(port instanceof UsbSerialPort)) {
 			await openFresh({ baudRate, bufferSize: SEND_CHECK_CHUNK });
 			let sent;
 			try {

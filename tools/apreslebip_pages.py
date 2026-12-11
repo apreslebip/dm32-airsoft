@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Après le bip
-"""Cuts the built site down to the DM-32UV install page, for GitHub Pages.
+"""Cuts the built site down to one radio's install page, for GitHub Pages.
 
     site/build.py --out build/site --firmware build/dist
     tools/apreslebip_pages.py [--site build/site] [--out build/pages]
+    tools/apreslebip_pages.py --radio rt6d [--out build/pages-rt6d]
 
 Keeps the install page in French (the site's fr/flash/), its scripts, styles and data, and the release images. Lists
-the DM-32UV only, with the airsoft build only. The page is labeled as this project's, based on RadioFoundry, and links
-to no page it doesn't ship.
+one radio: the DM-32UV with the airsoft build only (default), or the Radtel RT-6D PRO (--radio rt6d), which has no
+RadioFoundry board: its entry comes from tools/apreslebip_rt6d.json, and the page backs it up, installs a firmware file
+the user picks and puts its original firmware back (site/static/js/flasher/radtelui.js). The page is labeled as this
+project's, based on RadioFoundry, and links to no page it doesn't ship. The two pages link to each other: the RT-6D page
+is published in rt6d/ of the DM-32 page's gh-pages branch.
 """
 import argparse
 import html
@@ -92,6 +96,19 @@ def compact(h):
 	return h
 
 
+# The other radio's page, linked under the lead: the DM-32 page is the site's root, the RT-6D page sits in rt6d/
+OTHER = {
+	BOARD: ("../rt6d/flash/", "Pour la Radtel RT-6D PRO, c’est ici."),
+	"rt6d": ("../../flash/", "Pour la Baofeng DM-32UV, c’est ici."),
+}
+
+
+def other_link(h, radio):
+	"""The link to the other radio's page, on the start screen only (the lead hides once a task starts)"""
+	href, text = OTHER[radio]
+	return sub1(r'(<p class="lead">.*?</p>)', r'\1\n\t<p class="lead"><a href="%s">%s</a></p>' % (href, text), h)
+
+
 def sub1(pattern, repl, text):
 	"""re.sub that must replace exactly once: a page that changed upstream stops the build instead of shipping wrong"""
 	out, n = re.subn(pattern, repl, text, count=1, flags=re.S)
@@ -100,11 +117,28 @@ def sub1(pattern, repl, text):
 	return out
 
 
+# The Radtel RT-6D PRO: its radios.json and flash-boards.json entries, and the page's own texts for it
+RT6D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apreslebip_rt6d.json")
+SHORT_RT6D = {
+	"flash.task.install.text": "Sauvegarde de la radio, puis installation d’un fichier de firmware (.bin).",
+	"flash.task.backup.text": "Canaux, réglages et étalonnage dans un fichier.",
+	"flash.original.text": "Remet le firmware Radtel, à partir de son programme de mise à jour.",
+	"flash.task.restart": "Radio bloquée",
+	"flash.task.restart.text": "Restée en mode mise à jour : la redémarre.",
+}
+
+
 def main():
+	global SHORT
 	ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 	ap.add_argument("--site", default="build/site")
-	ap.add_argument("--out", default="build/pages")
+	ap.add_argument("--radio", default=BOARD, choices=(BOARD, "rt6d"))
+	ap.add_argument("--out", default=None, help="build/pages, build/pages-rt6d for the RT-6D")
 	a = ap.parse_args()
+	rt6d = a.radio == "rt6d"
+	a.out = a.out or ("build/pages-rt6d" if rt6d else "build/pages")
+	if rt6d:
+		SHORT = SHORT_RT6D
 	if os.path.exists(a.out):
 		shutil.rmtree(a.out)
 	os.makedirs(a.out)
@@ -112,12 +146,20 @@ def main():
 		src = os.path.join(a.site, d)
 		if os.path.isdir(src):
 			shutil.copytree(src, os.path.join(a.out, d))
-	if not os.path.isdir(os.path.join(a.out, "firmware")):
+	if not rt6d and not os.path.isdir(os.path.join(a.out, "firmware")):
 		raise SystemExit("no firmware/ in %s: build the site with --firmware" % a.site)
 
 	data = os.path.join(a.out, "data")
 	r = load(os.path.join(data, "radios.json"))
-	r["radios"] = [x for x in r["radios"] if x["id"] == BOARD]
+	if rt6d:
+		# a radio with no RadioFoundry board: its entries come from our file, not from boards/
+		extra = load(RT6D)
+		r["radios"] = [extra["radio"]]
+		fb = load(os.path.join(data, "flash-boards.json"))
+		fb["boards"][extra["board"]["id"]] = extra["board"]
+		save(os.path.join(data, "flash-boards.json"), fb)
+	else:
+		r["radios"] = [x for x in r["radios"] if x["id"] == BOARD]
 	r["planned"] = []
 	save(os.path.join(data, "radios.json"), r)
 	v = load(os.path.join(data, "variants.json"))
@@ -126,8 +168,8 @@ def main():
 		raise SystemExit("no %s variant in variants.json" % VARIANT)
 	save(os.path.join(data, "variants.json"), v)
 	rel = load(os.path.join(data, "releases.json"))
-	rel["releases"] = [x for x in rel["releases"] if x["board"] == BOARD]
-	if not rel["releases"]:
+	rel["releases"] = [x for x in rel["releases"] if x["board"] == BOARD and not rt6d]
+	if not rel["releases"] and not rt6d:
 		raise SystemExit("no %s release in releases.json" % BOARD)
 	save(os.path.join(data, "releases.json"), rel)
 	s = load(os.path.join(data, "site.json"))
@@ -176,6 +218,7 @@ def main():
 	for form in (priv, json.dumps(priv, ensure_ascii=False)[1:-1], json.dumps(priv)[1:-1], html.escape(priv, False)):
 		h = h.replace(form, ours)
 	h = compact(h)
+	h = other_link(h, a.radio)
 	if "facebook.com" in h:
 		raise SystemExit("a Facebook link is left in the page")
 	os.makedirs(os.path.join(a.out, "flash"))
