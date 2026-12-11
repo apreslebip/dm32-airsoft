@@ -181,17 +181,21 @@ async function install(fake, img, opts = {}) {
 	return w.write(L, img);
 }
 
-test("update mode: four connect frames, start, 246 frames each on an ACK, no end frame", async () => {
+test("update mode: exactly three connect frames, then start, then 246 frames each on an ACK, no end frame", async () => {
 	const fake = new FakeRadtel(BOARD, { state: "update" });
 	const img = app();
 	const r = await install(fake, img);
 	assert.equal(r.frames, 246);
-	assert.equal(fake.connects, 4);
+	assert.equal(fake.connects, 3);
 	assert.equal(fake.frames, 246);
 	assert.ok(equal(fake.app, R.padImage(L, img)));
 	assert.deepEqual(fake.forbidden, []);
 	const w = fake.stream.written;
-	assert.equal(w.filter((f) => equal(f, R.UP_CONNECT)).length, 4);
+	assert.equal(w.filter((f) => equal(f, R.UP_CONNECT)).length, 3);
+	// the order of hardware-rt6d.md 2: connect 1, (ACK) connect 2, (ACK) connect 3, (ACK) start, (ACK) data...
+	assert.deepEqual(w.slice(0, 4).map((f) => (equal(f, R.UP_CONNECT) ? "connect" : equal(f, R.UP_START) ? "start" : "other")),
+		["connect", "connect", "connect", "start"]);
+	assert.equal(w[4][0], R.UP_DATA);
 	assert.equal(w.filter((f) => equal(f, R.UP_START)).length, 1);
 	assert.ok(!w.some((f) => equal(f, R.UP_END)), "the vendor tool never sends the end frame");
 	assert.equal(w.filter((f) => f[0] === R.UP_DATA).length, 246);
@@ -203,15 +207,29 @@ test("update mode: four connect frames, start, 246 frames each on an ACK, no end
 });
 
 test("update mode: connect frames sent while the radio starts; answered late, they count", async () => {
-	const fake = new FakeRadtel(BOARD, { state: "update", bootMs: 120 });
+	// connect at 0 and 50 ms while it starts (answered late), at 100 ms once it is up: three ACKs at once, then start
+	const fake = new FakeRadtel(BOARD, { state: "update", bootMs: 75 });
 	await install(fake, app(), { repeat: 50 });
+	assert.equal(fake.connects, 3);
 	assert.deepEqual(fake.forbidden, []);
 	assert.equal(fake.frames, 246);
-	// more ACKs than the four: nothing is written, the user starts again
+	// more ACKs than the three: nothing is written, the user starts again
 	const many = new FakeRadtel(BOARD, { state: "update", bootMs: 330 });
 	await assert.rejects(install(many, app(), { repeat: 50 }), (e) => e.code === "extra_acks");
 	assert.equal(many.frames, 0);
 	assert.equal(many.started, false);
+});
+
+test("the simulated radio refuses a start frame after two or four connect frames", async () => {
+	for (const n of [2, 4]) {
+		const fake = new FakeRadtel(BOARD, { state: "update" });
+		for (let i = 0; i < n; i++) await fake.stream.write(R.UP_CONNECT);
+		fake.stream.clear();
+		await fake.stream.write(R.UP_START);
+		assert.deepEqual([...fake.stream.buf], [R.ERR]);
+		assert.equal(fake.started, false);
+		assert.match(fake.forbidden[0], new RegExp(`start after ${n} connect`));
+	}
 });
 
 test("update mode: a refused frame, a radio that goes quiet, a radio not in update mode", async () => {

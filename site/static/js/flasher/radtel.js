@@ -7,7 +7,7 @@
 //                 enter "4R" frame and its ACK, 52 HH LL SS reads of 1 KB blocks (block index big-endian), leave frame.
 //                 Read-only: this module has no write frame
 //   update mode   the vendor update tool's write, radio switched on with PTT held: connect frames until the radio has
-//                 acknowledged four, start, then one 1028-byte frame per ACK, 50 ms apart, the whole image area (246 KB)
+//                 acknowledged three, start, then one 1028-byte frame per ACK, 50 ms apart, the whole image area (246 KB)
 //   images        an application linked at the radio's app_base, checked before anything is sent; the stock
 //                 application from the vendor update tool, whose Intel HEX text sits in it as UTF-16LE
 //
@@ -40,9 +40,12 @@ export const UP_END = Uint8Array.of(0x39, 0x33, 0x05, 0xEE, 0xB1);	// in the spe
 export const UP_DATA = 0x57;
 export const UP_FRAME_LEN = 3 + BLOCK + 1;
 export const UP_SUM_BIAS = 0x52;
-export const UP_CONNECT_ACKS = 4;	// three ACKs answered with the connect frame again, the fourth with the start frame
+export const UP_CONNECT_ACKS = 3;	// connect 1; ACK 1 -> connect 2, ACK 2 -> connect 3, ACK 3 -> start (hardware-rt6d.md 2)
 export const UP_IGNORED = [0x00, 0x32];	// bytes the vendor tool passes over while it waits
 export const UP_PAUSE = 50;		// ms after each frame written, as the vendor tool waits
+// Not in the spec, chosen here and not checked on a radio: connect sent again every UP_REPEAT ms until the first ACK
+// (the spec says "repeated until ACK"), at most UP_WAIT ms of that, and UP_ACK_WAIT ms for each later answer
+export const UP_REPEAT = 250, UP_WAIT = 30000, UP_ACK_WAIT = 3000;
 
 const hexs = (b) => (b?.length ? [...b].map((x) => x.toString(16).padStart(2, "0")).join(" ") : "nothing");
 const hex8 = (n) => "0x" + (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
@@ -354,10 +357,10 @@ export async function readBackup(reader, L, { onBlock = () => {}, signal } = {})
 // `repeat` ms until the first ACK, for up to `wait` ms)
 export class UpdateWriter extends Session {
 	constructor(stream, opts = {}) {
-		super(stream, { timeout: 3000, ...opts });
+		super(stream, { timeout: UP_ACK_WAIT, ...opts });
 		this.pause = opts.pause ?? UP_PAUSE;
-		this.repeat = opts.repeat ?? 250;
-		this.wait = opts.wait ?? 30000;
+		this.repeat = opts.repeat ?? UP_REPEAT;
+		this.wait = opts.wait ?? UP_WAIT;
 		this.connected = false;
 	}
 

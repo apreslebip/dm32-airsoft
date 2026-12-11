@@ -5,7 +5,7 @@
 // switched on with PTT held it is the update mode, which acknowledges connect frames, the start frame and each data
 // frame it checks (order, offset byte, checksum), and keeps the image written.
 //
-// It is stricter than the spec says the radio is, so a mistake in the page shows here: a start frame before four
+// It is stricter than the spec says the radio is, so a mistake in the page shows here: a start frame after other than three
 // connect frames, a frame out of order or with a bad checksum, any byte that is not part of the two protocols (a CPS
 // write command first of all) is refused and listed in `forbidden`.
 //
@@ -140,7 +140,7 @@ export class FakeRadtel {
 				for (let i = 0; i < n; i++) this.send(Uint8Array.of(ACK));
 			} else if (starts(buf, UP_START)) {
 				this.inbuf = buf.slice(5);
-				if (this.connects < UP_CONNECT_ACKS || this.started) { this.forbidden.push(`start after ${this.connects} connect frames`); this.send(Uint8Array.of(ERR)); return true; }
+				if (this.connects !== UP_CONNECT_ACKS || this.started) { this.forbidden.push(`start after ${this.connects} connect frames`); this.send(Uint8Array.of(ERR)); return true; }
 				this.started = true;
 				this.send(Uint8Array.of(ACK));
 			} else {
