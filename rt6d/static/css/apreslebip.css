@@ -1,0 +1,147 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Après le bip */
+/*
+ * The install page in Après le bip's look (tools/apreslebip_pages.py adds it after site.css): the colors and fonts of
+ * the project's pages (dm32/index.html, board/index.html) in their dark theme, always; flat bordered blocks, square
+ * corners, one column.
+ */
+:root, :root:not([data-theme="light"]), :root[data-theme="light"], :root[data-theme="dark"] {	/* over tokens.css, every case */
+	color-scheme: dark;
+	--font-sans: "IBM Plex Sans", system-ui, sans-serif;
+	--font-size: 17px;
+	--line: 1.6;
+	--h1: 44px;
+	--h2: 26px;
+	--h3: 1.05rem;
+	--wrap: 720px;
+	--gutter: 20px;
+	--radius: 2px;
+	--radius-sm: 2px;
+	--shadow: none;
+	--bg: #151813;
+	--surface: #151813;
+	--surface-2: #1E221B;
+	--text: #E6E8DF;
+	--muted: #9BA290;
+	--faint: #9BA290;
+	--border: #363B31;
+	--accent: #F07A43;
+	--accent-text: #151813;
+	--accent-soft: color-mix(in srgb, #F07A43 14%, #151813);
+	--link: #F07A43;
+	--focus: #F07A43;
+	--code-bg: #1E221B;
+	--ok: #6FB27B;
+	--ok-soft: color-mix(in srgb, #6FB27B 14%, #151813);
+	--warn: #E0B341;
+	--warn-soft: color-mix(in srgb, #E0B341 14%, #151813);
+	--bad: #F2766B;
+	--bad-soft: color-mix(in srgb, #F2766B 14%, #151813);
+	--info-soft: transparent;
+}
+
+body { font: var(--font-size)/var(--line) var(--font-sans); background: var(--bg); color: var(--text); }
+/* the page in the middle of the window, both ways: short steps sit centered, long ones scroll */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 48px 0; }
+
+/* two columns: the firmware and the radio on the left, the tasks then the steps on the right; one column narrow */
+.ab-layout { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 32px; display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 72px; align-items: center; }
+.ab-layout > section { padding: 0; margin: 0; max-width: none; }
+.ab-name { font: 600 22px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: var(--accent); margin: 0 0 14px; }
+.ab-name b { color: var(--text); font-weight: 600; }
+.ab-radio { display: block; height: 300px; width: auto; margin-top: 36px; }
+@media (max-width: 860px) {
+	.ab-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 0 20px; }
+	.ab-radio { display: none; }
+	main { justify-content: flex-start; }
+}
+h1, h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; letter-spacing: 0; }
+h1 { font-size: var(--h1); line-height: 1.05; margin: 0; }
+h2 { font-size: var(--h2); }
+a { color: var(--accent); }
+
+.page-head .lead { color: var(--muted); font-size: 17px; margin: 10px 0 0; }
+.page-head.compact .lead { display: none; }
+
+/* blocks: flat, a 1 px rule, square corners */
+.panel, .choice, .notice, details.feature-group { box-shadow: none; border-radius: var(--radius); }
+.panel { background: none; border: none; padding: 0; }
+.choice-grid { grid-template-columns: 1fr; gap: 8px; }
+.choice { background: none; border: 1px solid var(--border); padding: 14px 16px; text-align: left; }
+.choice:hover { border-color: var(--text); background: none; }
+.choice strong { font: 600 17px var(--font-sans); }
+/* the tasks: a number as on the radio's apps, the title and its line, a chevron */
+.choice-list { gap: 10px; }
+.choice-list .choice { display: grid; grid-template-columns: 34px minmax(0, 1fr) 20px; grid-template-rows: auto auto;
+	column-gap: 14px; row-gap: 2px; align-items: center; padding: 16px 18px; }
+.choice-list .choice-num { grid-row: 1 / 3; font: 600 30px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: var(--muted); }
+.choice-list .choice strong { grid-column: 2; }
+.choice-list .choice .small { grid-column: 2; font-size: 15px; }
+.choice-list .choice-go { grid-column: 3; grid-row: 1 / 3; font-size: 26px; color: var(--muted); text-align: right; }
+.choice-list .choice:hover { border-color: var(--accent); }
+.choice-list .choice:hover .choice-num, .choice-list .choice:hover .choice-go { color: var(--accent); }
+.choice[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.notice { border-left-width: 3px; }
+
+/* buttons as the project's tabs: 600 14px, a rule, the main one filled with ink */
+.btn { font: 600 14px var(--font-sans); padding: 7px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+	background: none; color: var(--text); box-shadow: none; }
+.btn:hover { background: none; border-color: var(--text); }
+.btn-primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn-primary:hover { background: var(--text); filter: none; opacity: .88; }
+.btn-quiet { border-color: transparent; color: var(--muted); }
+
+/* one page to scroll: no step counter, the panels flat on the page */
+.stepper { display: none; }
+.nav-bar { border: none; border-top: 1px solid var(--border); border-radius: 0; padding: 12px 0; background: var(--bg); }
+
+/* the bar under a step: Back as a quiet link on the left, the step's one action on the right; no start over or report */
+.nav-back .btn-quiet, .nav-report { display: none; }
+.nav-back .btn { border-color: transparent; color: var(--muted); padding-left: 0; }
+.nav-back .btn:hover { color: var(--text); border-color: transparent; }
+
+/* a task under way: one centered column, the step's own drawing of the radio (it shows the radio's state), the
+   secondary help folds left out */
+.ab-layout:has(.page-head.compact) { grid-template-columns: minmax(0, 1fr); max-width: 760px; gap: 20px; }
+.page-head.compact .ab-radio { display: none; }
+#flasher details.small { display: none; }
+
+/* one left edge for everything (the site's section gutter and the list's indent are not ours) */
+.ab-layout > section.wrap.section { padding-left: 0; padding-right: 0; }
+#flasher ol.steps { padding-left: 1.3em; margin-left: 0; }
+#flasher ol.steps.c7-big, #flasher ol.steps.c7-big li { font-size: var(--font-size); line-height: var(--line); }
+/* during a task the page's title is the context, small and quiet; the step's title leads */
+.page-head.compact h1 { font-size: 22px; color: var(--muted); }
+.page-head.compact .ab-name { margin-bottom: 6px; }
+#flasher .panel > h2 { font-size: 32px; line-height: 1.1; margin: 0 0 16px; }
+.radio-top .rt-caption { font: 400 15px/1.4 var(--font-sans); color: var(--muted); }
+.radio-top .rt-caption span { font-weight: 400; }
+/* the drawing of the radio starts level with the first instruction */
+.c7-grid > :first-child > :first-child, #flasher .c7-grid ol.steps:first-child { margin-top: 0; }
+.c7-grid .radio-top, .c7-grid .rt-pic, .c7-grid .rt-img { margin-top: 0; }
+
+/* a step with the radio drawn: one grid for the whole page, FieldDM, the titles and the instructions on the left, the
+   radio on the right from FieldDM's top, the bar under both. The containers in between step aside (display: contents)
+   so their children sit in this grid */
+.ab-layout:has(.c7-grid .radio-top) { max-width: 916px; grid-template-columns: minmax(0, 1fr) 260px;
+	grid-template-rows: auto auto auto 1fr auto; column-gap: 72px; row-gap: 0; align-items: start; }
+.ab-layout:has(.c7-grid .radio-top) > section.wrap.section,
+.ab-layout:has(.c7-grid .radio-top) #flasher,
+.ab-layout:has(.c7-grid .radio-top) #flasher > .panel,
+.ab-layout:has(.c7-grid .radio-top) .c7-grid { display: contents; }
+.ab-layout:has(.c7-grid .radio-top) > .page-head { grid-column: 1; grid-row: 1; margin-bottom: 40px; }
+.ab-layout:has(.c7-grid .radio-top) #flasher > * { grid-column: 1; }
+.ab-layout:has(.c7-grid .radio-top) .sim-line { grid-row: 2; margin: 0 0 8px; }
+.ab-layout:has(.c7-grid .radio-top) #flasher > .panel > h2 { grid-column: 1; grid-row: 3; }
+.ab-layout:has(.c7-grid .radio-top) .c7-grid > div { grid-column: 1; grid-row: 4; }
+.ab-layout:has(.c7-grid .radio-top) .c7-grid > .radio-top { grid-column: 2; grid-row: 1 / 5; margin: 0; }
+.ab-layout:has(.c7-grid .radio-top) #flasher > .nav-bar { grid-column: 1 / -1; grid-row: 5; margin-top: 40px; }
+@media (max-width: 860px) {
+	.ab-layout:has(.c7-grid .radio-top) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+	.ab-layout:has(.c7-grid .radio-top) > *, .ab-layout:has(.c7-grid .radio-top) #flasher > *,
+	.ab-layout:has(.c7-grid .radio-top) #flasher > .panel > h2, .ab-layout:has(.c7-grid .radio-top) .c7-grid > * { grid-column: 1; grid-row: auto; }
+	.ab-layout:has(.c7-grid .radio-top) .c7-grid > .radio-top { max-width: 240px; margin: 0 auto 16px; }
+}
+#flasher.ab-pass { visibility: hidden; }
