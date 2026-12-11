@@ -44,6 +44,7 @@ import { t, tOr, num, LANG, ROOT, HOME, h, download, filePicker, progressBar, st
 import { stepHistory } from "./stephistory.js";
 import * as c7ui from "./c7000ui.js";
 import * as atui from "./anytoneui.js";
+import * as rtui from "./radtelui.js";
 import { variantWarning, variantVerdict } from "./iapui.js";
 import { groups as variantGroups, recordFor, cardForName, variantForBoard } from "./variant.js";
 import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js";
@@ -910,8 +911,8 @@ function startView() {
 	const choice = (task, icon) => h("button", { class: "choice", type: "button", onclick: () => {
 		S.task = task;
 		S.step = 0;
-		// compact: the one radio is the first step of an install or a restart, so they start after it
-		if (compact() && (task === "install" || task === "restart") && onlyRadio()) {
+		// compact: the one radio is the first step of an install, a backup or a restart, so they start after it
+		if (compact() && (task === "install" || task === "backup" || task === "restart") && onlyRadio()) {
 			selectRadio(onlyRadio());
 			S.step = 1;
 		}
@@ -927,7 +928,9 @@ function startView() {
 			el.append(h("span", { class: "choice-go", "aria-hidden": "true" }, "›"));
 			return el;
 		};
-		const cards = [choice("install", "⤓"), originalChoice(), choice("restart", "⏻")].filter(Boolean);	// Install also updates
+		// a backup card where the one radio's backend asks for it (radtelui.js: its backup works before any install)
+		const backupCard = onlyRadio() && backendOf(onlyRadio()).compactBackup ? choice("backup", "⎘") : null;
+		const cards = [choice("install", "⤓"), backupCard, originalChoice(), choice("restart", "⏻")].filter(Boolean);	// Install also updates
 		return h("div", { class: "flasher" },
 			...support,
 			h("div", { class: "choice-grid choice-list" }, cards.map((c, i) => numbered(c, i + 1))),
@@ -3562,6 +3565,7 @@ async function main() {
 		toSecond, stepName: () => stepsFor()[S.step], stubJson: () => fetch(`${ROOT}data/c7000-stub.json`).then((r) => r.json()) };
 	c7ui.init(backendCtx);
 	atui.init(backendCtx);
+	rtui.init(backendCtx);
 	// #sim=<board>[-stock|-romfail|-slowcable|-deafcable|-openfw|-openfw-nocodec][-bstock]: that board, running RadioFoundry, its stock firmware or another
 	// open firmware (a board the page backs up from one: openfw.js; -nocodec: one without the codec, for the stock-file
 	// fallback); -romfail: an HR_C7000 radio on stock firmware whose boot ROM refuses the load, for the factory update
@@ -3600,6 +3604,9 @@ async function main() {
 		// connect with the board's name (the variant's, #sim=<board>) and nothing more: the update goes through the update mode
 		S.sim = { fb: S.data.fb, radio: simRadio.id, board: simVariant ? simAsk[1] : null };
 		S.fakeVersion = new FakeVersionRadio(S.data.fb.boards[simVariant ? simAsk[1] : simRadio.flash.board].debuglink_names[0]);
+	} else if (simRadio?.flash.backend === "radtel-update") {
+		// the Radtel backend makes its own simulated radio (fakeradtel.js, in radtelui.js) on the first connect
+		S.sim = { fb: S.data.fb, radio: simRadio.id };
 	} else if (simRadio) {
 		S.sim = { ...(await simulation(S.data.fb, simRadio.id)), radio: simRadio.id };
 		S.fakeRadio = new FakeRadio(S.sim, { state: simOpen ? "openfw" : simStock ? "stock" : "rfoundry", spiSize: 0x400000,

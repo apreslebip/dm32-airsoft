@@ -1,5 +1,8 @@
 {
  "_about": "Traductions de textes venus du dépôt (titres et résumés de variantes, noms de fonctions) ; en.json ne les contient pas, les autres langues gardent l’original.",
  "variant.airsoft.title": "Airsoft",
- "variant.airsoft.summary": "Escouade en DMR, commandement en FM, messages texte et position. Sans ce qui ne sert pas pendant une partie."
+ "variant.airsoft.summary": "Escouade en DMR, commandement en FM, messages texte et position. Sans ce qui ne sert pas pendant une partie.",
+ "flash.bootloader.Turn the radio off and connect it to the computer with its programming cable.": "Éteignez la radio et branchez-la sur l’ordinateur avec son câble de programmation.",
+ "flash.bootloader.Hold PTT.": "Tenez PTT enfoncé.",
+ "flash.bootloader.Turn the radio on while you hold PTT, then release PTT.": "Allumez la radio en tenant PTT, puis relâchez PTT."
 }

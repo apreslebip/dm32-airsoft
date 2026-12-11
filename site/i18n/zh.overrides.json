@@ -235,5 +235,8 @@
  "flash.bootloader.Turn the radio off and connect the programming cable.": "关闭电台，连接编程线。",
  "flash.bootloader.Hold PTT and SK1.": "按住 PTT 和 SK1。",
  "flash.bootloader.Turn the radio on while you hold both keys. The green LED lights.": "保持按住两个键的同时开机。绿色 LED 亮起。",
- "flash.bootloader.Release the keys.": "松开按键。"
+ "flash.bootloader.Release the keys.": "松开按键。",
+ "flash.bootloader.Turn the radio off and connect it to the computer with its programming cable.": "关闭电台，用写频线将其连接到电脑。",
+ "flash.bootloader.Hold PTT.": "按住 PTT。",
+ "flash.bootloader.Turn the radio on while you hold PTT, then release PTT.": "按住 PTT 的同时开机，然后松开 PTT。"
 }
