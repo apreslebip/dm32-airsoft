@@ -11,7 +11,8 @@ Keeps the install page in French (the site's fr/flash/), its scripts, styles and
 one radio: the DM-32UV with the airsoft build only (default), or the Radtel RT-6D PRO (--radio rt6d), which has no
 RadioFoundry board: its entry comes from tools/apreslebip_rt6d.json, and the page backs it up, installs a firmware file
 the user picks and puts its original firmware back (site/static/js/flasher/radtelui.js). The page is labeled as this
-project's, based on RadioFoundry, and links to no page it doesn't ship.
+project's, based on RadioFoundry, and links to no page it doesn't ship. The two pages link to each other: the RT-6D page
+is published in rt6d/ of the DM-32 page's gh-pages branch.
 """
 import argparse
 import html
@@ -93,6 +94,19 @@ def compact(h):
 		data[k] = v
 	h = h[:m.start(2)] + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + h[m.end(2):]
 	return h
+
+
+# The other radio's page, linked under the lead: the DM-32 page is the site's root, the RT-6D page sits in rt6d/
+OTHER = {
+	BOARD: ("../rt6d/flash/", "Pour la Radtel RT-6D PRO, c’est ici."),
+	"rt6d": ("../../flash/", "Pour la Baofeng DM-32UV, c’est ici."),
+}
+
+
+def other_link(h, radio):
+	"""The link to the other radio's page, on the start screen only (the lead hides once a task starts)"""
+	href, text = OTHER[radio]
+	return sub1(r'(<p class="lead">.*?</p>)', r'\1\n\t<p class="lead"><a href="%s">%s</a></p>' % (href, text), h)
 
 
 def sub1(pattern, repl, text):
@@ -204,6 +218,7 @@ def main():
 	for form in (priv, json.dumps(priv, ensure_ascii=False)[1:-1], json.dumps(priv)[1:-1], html.escape(priv, False)):
 		h = h.replace(form, ours)
 	h = compact(h)
+	h = other_link(h, a.radio)
 	if "facebook.com" in h:
 		raise SystemExit("a Facebook link is left in the page")
 	os.makedirs(os.path.join(a.out, "flash"))
