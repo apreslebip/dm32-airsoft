@@ -150,7 +150,7 @@ static void enter(void)
 #if CONFIG_SWEEP
 	restart();
 #else
-	ui_toast("Pas encore sur la radio");
+	ui_toast("Copie absente de cette version");
 #endif
 }
 
@@ -205,7 +205,7 @@ static bool key(const input_event_t *ev)
 	case ACT_NAV_RIGHT:
 		if (press) {
 			stop();
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(5);
 		}
 		return true;
 	case ACT_BACK:
@@ -232,8 +232,6 @@ static bool key(const input_event_t *ev)
 		return true;
 #else
 	default:
-		if (press && ev->action != ACT_ENC_STEP)
-			ui_toast("Pas encore sur la radio");
 		return true;
 #endif
 	}

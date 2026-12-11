@@ -1070,6 +1070,26 @@ bool ui_dual_vfo_key(void)
 	return true;
 }
 
+// The selected channel (B, from a screen that tunes "the VFO") goes to its own VFO on hz, the watch goes on. False: the
+// watch is off or can't have it (a toast says why)
+bool ui_dual_vfo_set(uint32_t hz)
+{
+	ui_dual_t *d = dual();
+	if (!d->on)
+		return false;
+	uint8_t sel = d->sel;
+	if (!ref[sel].vfo) {
+		ui_dual_ref_t vfo = vfo_for(sel);
+		if (!set_pane(sel, &vfo))
+			return false;
+	}
+	radio_req_vfo_set(hz);
+	if (!apply(sel))
+		return false;
+	pane_fill(sel);
+	return true;
+}
+
 // Every UI tick: which panes hear a call (both at once on a radio with two receivers), the last calls and their
 // panes, the watch going on after a transmission. True: redraw
 // Not inlined: its frame would add to ui_task's, which is on the UI's deepest drawing path (stack-check.md)

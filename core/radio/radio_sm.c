@@ -3233,8 +3233,23 @@ static bool data_tx_start(const dmrBurst_t *bursts, int count, void *ctx)
 	return data_send(sm, bursts, count);
 }
 
+#if CONFIG_SCAN && CONFIG_DUAL_WATCH
+static bool dual_running(const radio_sm_t *sm);
+static bool dual_here(const radio_sm_t *sm, uint8_t i);
+static void dual_to_selected(radio_sm_t *sm, uint32_t now_ms);
+#endif
+
 static bool data_channel_clear(uint32_t now_ms, void *ctx)
 {
+#if CONFIG_SCAN && CONFIG_DUAL_WATCH
+	// Dual watch: data goes on the selected channel, as PTT does. The receiver on the other one is tuned there first,
+	// and the channel is looked at there on a later poll
+	radio_sm_t *dsm = ctx;
+	if (dual_running(dsm) && !dual_here(dsm, dsm->dual_sel)) {
+		dual_to_selected(dsm, now_ms);
+		return false;
+	}
+#endif
 #if CONFIG_DMR_TRUNK
 	// A trunked system gives the slot: random access on the TSCC, a grant on the payload channel
 	const radio_sm_t *sm = ctx;
@@ -4804,8 +4819,12 @@ static bool scan_usable(uint16_t pos, void *ctx)
 {
 	const radio_sm_t *sm = ctx;
 	channel_t ch;
-	return pos < sm->zone.count && channel_read(sm->zone.channels[pos], &ch) && !ch.scan_skip &&
-	       scan_listens(&ch, sm->zone.channels[pos]);
+	if (pos >= sm->zone.count || !channel_read(sm->zone.channels[pos], &ch) || ch.scan_skip ||
+	    !scan_listens(&ch, sm->zone.channels[pos])) {
+		return false;
+	}
+	// A scan beside the selected channel never stops on it, nor on another channel of its frequency
+	return !(sm->scan_src != SCAN_SRC_HERE && scan_on(&sm->scan) && ch.rx_hz == sm->scan.origin_hz);
 }
 
 // Dual watch (SCAN_DUAL): the receiver alternates between two channels, dual[0] and dual[1], skip flags ignored. With
@@ -5152,7 +5171,29 @@ static void scan_publish(radio_sm_t *sm)
 	}
 }
 
-// End the scan: stay where it is, or (cancel) go back to where it started
+#define SCAN_NO_POS	0xFFFFu
+
+// A scan beside the selected channel ends: the radio goes back on that channel, its zone first
+static void scan_home(radio_sm_t *sm, uint32_t now_ms)
+{
+	channel_t ch;
+	if (sm->view.zone_index != sm->scan_zone_origin || !sm->have_channels) {
+		zone_t z;
+		if (!read_zone(sm->scan_zone_origin, &z)) {
+			return;
+		}
+		set_zone(sm, sm->scan_zone_origin, &z);
+	}
+	uint16_t pos = sm->scan.origin_pos;
+	if (pos >= sm->zone.count || !channel_read(sm->zone.channels[pos], &ch)) {
+		return;
+	}
+	set_channel(sm, pos, &ch);
+	tune(sm, now_ms);
+}
+
+// End the scan: stay where it is, or (cancel) go back to where it started. A scan beside the selected channel always
+// goes back to it, except when PTT took the channel it was on (scan_keep)
 static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 {
 	scan_t *sc = &sm->scan;
@@ -5160,6 +5201,8 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 		return;
 	}
 	uint8_t kind = sc->kind;
+	bool widget = sm->scan_src != SCAN_SRC_HERE;
+	cancel = cancel || (widget && !sm->scan_keep);
 	if (kind == SCAN_DUAL) {
 		rx2_release(sm);
 		dual_busy_set(sm, 0);
@@ -5173,6 +5216,8 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 			if (!dual_here(sm, sm->dual_sel)) {
 				dual_tune(sm, sm->dual_sel, now_ms);	// dual watch: back on the selected channel
 			}
+		} else if (widget) {
+			scan_home(sm, now_ms);
 		} else if (kind == SCAN_VFO) {
 			if (sm->view.ch.rx_hz != sc->origin_hz) {
 				vfo_set_hz(sm, sc->origin_hz);
@@ -5187,6 +5232,8 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 		}
 	}
 #if CONFIG_DMR
+	sm->scan_src = SCAN_SRC_HERE;
+	sm->scan_take = sm->scan_keep = false;
 	// A scan with digital monitor leaves it on, latched on the channel it ends on (the stack still hears all)
 	sm->scan_hear_all = false;
 	if (hear_all && sm->view.ch.mode == RADIO_MODE_DMR) {
@@ -5195,8 +5242,6 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 #endif
 	scan_publish(sm);
 }
-
-#define SCAN_NO_POS	0xFFFFu
 
 // Tune zone position pos as a scan stop, outside the sweep's order (the sweep goes on from where it was)
 static bool scan_tune_pos(radio_sm_t *sm, uint16_t pos, uint32_t now_ms)
@@ -5274,6 +5319,76 @@ static bool scan_mixed(radio_sm_t *sm, uint8_t was, scan_act_t act, bool heard, 
 	return true;
 }
 
+// The next stop of a scan beside the selected channel (SCAN_SRC_ZONE, SCAN_SRC_ALL): on in the swept zone, and when it
+// is done the zone again (ZONE) or the next zone (ALL; a zone's skips by position don't carry over). -1: no channel
+// to stop on anywhere
+static int scan_widget_next(radio_sm_t *sm)
+{
+	scan_t *sc = &sm->scan;
+	uint16_t zn = codeplug_zone_count();
+	bool all = sm->scan_src == SCAN_SRC_ALL && zn > 1;
+	for (uint16_t k = 0; k <= (all ? zn : 1u); k++) {
+		uint16_t p = sc->sweep_pos == SCAN_NO_POS ? 0u : (uint16_t)(sc->sweep_pos + 1u);
+		for (; p < sm->zone.count; p++) {
+			if (!scan_pos_skipped(sc, p) && scan_usable(p, sm)) {
+				sc->sweep_pos = p;
+				return p;
+			}
+		}
+		sc->sweep_pos = SCAN_NO_POS;
+		if (all) {
+			zone_t z;
+			uint16_t zi = sm->view.zone_index;
+			for (uint16_t j = 0; j < zn; j++) {
+				zi = (uint16_t)((zi + 1u) % zn);
+				if (read_zone(zi, &z)) {
+					set_zone(sm, zi, &z);
+					break;
+				}
+			}
+			memset(sc->skip, 0, sizeof(sc->skip));
+			sc->skipped = 0;
+		}
+	}
+	return -1;
+}
+
+// The next frequency of a band scan after from: by the step inside the board's bands (the gap between two bands is
+// jumped), never the selected channel's own frequency. 0: none
+static uint32_t scan_band_hz(radio_sm_t *sm, uint32_t from)
+{
+	scan_t *sc = &sm->scan;
+	uint32_t step = sm->scan_arg;
+	uint32_t hz = from;
+	for (uint8_t guard = 0; guard < 8; guard++) {
+		hz = scan_next_hz(sc, hz, step);
+		if (hz == 0) {
+			return 0;
+		}
+		if (!board_in_band(hz, false)) {
+			// In a gap: the start of the next band up, else of the first
+			uint32_t next = 0, first = 0;
+			for (uint8_t i = 0; i < board_band_count(); i++) {
+				uint32_t lo = board.bands[i].lo_hz;
+				first = first == 0 || lo < first ? lo : first;
+				next = lo > hz && (next == 0 || lo < next) ? lo : next;
+			}
+			next = next != 0 ? next : first;
+			if (next == 0) {
+				return 0;
+			}
+			hz = next > sc->lo_hz ? next - step : sc->hi_hz;	// scan_next_hz adds the step again
+			continue;
+		}
+		uint32_t d = hz > sc->origin_hz ? hz - sc->origin_hz : sc->origin_hz - hz;
+		if (d < step / 2 + 1) {
+			continue;
+		}
+		return hz;
+	}
+	return 0;
+}
+
 // Move to the next stop. False (and the scan ends) when there is none
 static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 {
@@ -5285,6 +5400,14 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 			return false;
 		}
 		dual_busy_set(sm, (uint8_t)(sm->view.dual_busy & ~(1u << sm->dual_at)));	// the watch hears it itself now
+	} else if (sc->kind == SCAN_VFO && sm->scan_src == SCAN_SRC_BAND) {
+		uint32_t hz = scan_band_hz(sm, sm->view.ch.rx_hz);
+		if (hz == 0) {
+			scan_stop(sm, false, now_ms);
+			return false;
+		}
+		sm->view.ch.rx_hz = sm->view.ch.tx_hz = sm->base_rx_hz = sm->base_tx_hz = hz;
+		tune(sm, now_ms);
 	} else if (sc->kind == SCAN_VFO) {
 		uint32_t hz = scan_next_hz(sc, sm->view.ch.rx_hz, sm->view.vfo_step_hz);
 		if (hz == 0 || !board_in_band(hz, false)) {
@@ -5294,7 +5417,7 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 		vfo_set_hz(sm, hz);
 		tune(sm, now_ms);
 	} else {
-		int pos = scan_next_pos(sc, sm->zone.count, scan_usable, sm);
+		int pos = sm->scan_src != SCAN_SRC_HERE ? scan_widget_next(sm) : scan_next_pos(sc, sm->zone.count, scan_usable, sm);
 		channel_t ch;
 		if (pos < 0 || !channel_read(sm->zone.channels[pos], &ch)) {
 			scan_stop(sm, false, now_ms);
@@ -5322,21 +5445,68 @@ static void scan_config(const radio_sm_t *sm, uint8_t kind, scan_cfg_t *cfg)
 	cfg->delay_ms = sm->set.scan_delay_ms;
 	cfg->resume = sm->set.scan_resume;
 	cfg->priority = sm->set.scan_priority;
-	if (kind == SCAN_DUAL && cfg->resume == SCAN_RESUME_STOP) {
-		cfg->resume = SCAN_RESUME_CARRIER;	// a signal holds dual watch; it doesn't end it
+	if ((kind == SCAN_DUAL || sm->scan_src != SCAN_SRC_HERE) && cfg->resume == SCAN_RESUME_STOP) {
+		cfg->resume = SCAN_RESUME_CARRIER;	// a signal holds dual watch, or a scan beside the selected channel; it doesn't end it
+	}
+	if (sm->scan_src != SCAN_SRC_HERE) {
+		cfg->priority = false;	// the selected channel isn't one of its stops
 	}
 	if (kind == SCAN_DUAL) {
 		cfg->delay_ms = sm->set.dual_delay_ms;
 	}
 }
 
-static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi_hz, uint32_t now_ms)
+// kind SCAN_ZONE or SCAN_VFO from src SCAN_SRC_HERE; the others by src (scan_src_t): ZONE with arg the zone, ALL, BAND
+// with arg its step (0: the VFO step). A band scan in the VFO is the VFO's own
+static void scan_start(radio_sm_t *sm, uint8_t kind, uint8_t src, uint32_t arg, uint32_t lo_hz, uint32_t hi_hz,
+		       uint32_t now_ms)
 {
 	scan_t *sc = &sm->scan;
 	if (scan_on(sc)) {
-		scan_stop(sm, false, now_ms);
+		scan_stop(sm, false, now_ms);	// one beside the selected channel is back on it before this one starts
 	}
-	if (kind == SCAN_VFO) {
+	if (src == SCAN_SRC_BAND && sm->view.vfo) {
+		src = SCAN_SRC_HERE;
+		kind = SCAN_VFO;
+		lo_hz = hi_hz = 0;
+	}
+	zone_t zone_arg;
+	channel_t band_ch;
+	if (src != SCAN_SRC_HERE) {
+		// Beside the selected channel: a zone channel of the radio, not the VFO
+		if (sm->view.vfo || !sm->have_channels || sm->view.zone_pos >= sm->zone.count) {
+			return;
+		}
+		if (src == SCAN_SRC_BAND) {
+			if (board_band_count() == 0) {
+				return;
+			}
+			kind = SCAN_VFO;
+			lo_hz = board.bands[0].lo_hz;
+			hi_hz = board.bands[0].hi_hz;
+			for (uint8_t i = 1; i < board_band_count(); i++) {
+				lo_hz = board.bands[i].lo_hz < lo_hz ? board.bands[i].lo_hz : lo_hz;
+				hi_hz = board.bands[i].hi_hz > hi_hz ? board.bands[i].hi_hz : hi_hz;
+			}
+			arg = arg != 0 ? arg : RADIO_VFO_STEP_HZ;
+			if (hi_hz < lo_hz + arg) {
+				return;
+			}
+			// A plain FM channel at each frequency: the selected one's width and power, no tones
+			band_ch = sm->view.ch;
+			band_ch.mode = RADIO_MODE_FM;
+			band_ch.rx_tone = band_ch.tx_tone = (subtone_t){ TONE_NONE, 0 };
+			band_ch.name[0] = '\0';
+			band_ch.scan_skip = false;
+			band_ch.kind = 0;
+			band_ch.system = 0xFF;
+		} else {
+			kind = SCAN_ZONE;
+			if (src == SCAN_SRC_ZONE && (arg >= codeplug_zone_count() || !read_zone((uint16_t)arg, &zone_arg))) {
+				return;
+			}
+		}
+	} else if (kind == SCAN_VFO) {
 		if (!sm->view.vfo) {
 			return;
 		}
@@ -5363,6 +5533,10 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 	} else if (sm->view.vfo || !sm->have_channels) {
 		return;
 	}
+	sm->scan_src = src;
+	sm->scan_arg = arg;
+	sm->scan_take = sm->scan_keep = false;
+	sm->scan_zone_origin = sm->view.zone_index;
 	scan_cfg_t cfg;
 	scan_config(sm, kind, &cfg);
 #if CONFIG_DMR
@@ -5377,12 +5551,23 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 	sc->lo_hz = lo_hz;
 	sc->hi_hz = hi_hz;
 	scan_begin(sc, kind, &cfg, now_ms);
-	if (kind != SCAN_VFO) {
+	if (src == SCAN_SRC_BAND) {
+#if CONFIG_DMR_TRUNK
+		t3_off(sm);
+#endif
+		load_channel(sm, &band_ch);
+	} else if (src != SCAN_SRC_HERE) {
+		sc->sweep_pos = SCAN_NO_POS;	// from the zone's first channel
+		if (src == SCAN_SRC_ZONE && arg != sm->view.zone_index) {
+			set_zone(sm, (uint16_t)arg, &zone_arg);
+		}
+	} else if (kind != SCAN_VFO) {
 		// Nothing to scan when no other channel qualifies
 		scan_t probe = *sc;
 		int next = scan_next_pos(&probe, sm->zone.count, scan_usable, sm);
 		if (next < 0 || next == sm->view.zone_pos) {
 			scan_end(sc);
+			sm->scan_src = SCAN_SRC_HERE;
 			return;
 		}
 	}
@@ -5678,6 +5863,7 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 // view counts it so the UI knows it was asked for and doesn't start the watch again
 static void scan_stop_asked(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 {
+	sm->scan_keep = false;
 	if (dual_running(sm)) {
 		cancel = true;
 		sm->view.dual_stops++;
@@ -5702,10 +5888,23 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 		scan_stop_asked(sm, true, now_ms);
 		break;
 	case RSCAN_ZONE:
-		scan_start(sm, SCAN_ZONE, 0, 0, now_ms);
+		if (req->arg2 == 0) {
+			scan_start(sm, SCAN_ZONE, SCAN_SRC_HERE, 0, 0, 0, now_ms);
+		} else {
+			scan_start(sm, SCAN_ZONE, SCAN_SRC_ZONE, req->arg2 - 1u, 0, 0, now_ms);
+		}
+		break;
+	case RSCAN_ALL:
+		scan_start(sm, SCAN_ZONE, SCAN_SRC_ALL, 0, 0, 0, now_ms);
+		break;
+	case RSCAN_BAND:
+		scan_start(sm, SCAN_VFO, SCAN_SRC_BAND, req->arg2, 0, 0, now_ms);
+		break;
+	case RSCAN_TAKE:
+		sm->scan_take = req->arg2 != 0;
 		break;
 	case RSCAN_VFO:
-		scan_start(sm, SCAN_VFO, 0, 0, now_ms);
+		scan_start(sm, SCAN_VFO, SCAN_SRC_HERE, 0, 0, 0, now_ms);
 		break;
 	case RSCAN_DUAL: {
 		// The current channel (selected) and position arg2 of the current zone
@@ -5720,7 +5919,7 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 		if (scan_on(&sm->scan)) {
 			scan_stop_asked(sm, false, now_ms);
 		} else {
-			scan_start(sm, sm->view.vfo ? SCAN_VFO : SCAN_ZONE, 0, 0, now_ms);
+			scan_start(sm, sm->view.vfo ? SCAN_VFO : SCAN_ZONE, SCAN_SRC_HERE, 0, 0, 0, now_ms);
 		}
 		break;
 	case RSCAN_NUISANCE:
@@ -7231,6 +7430,9 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	if (scan_on(&sm->scan)) {
 		// On a signal: talk back on it. Still searching: back to the start channel
 		bool on_signal = sm->scan.phase == SCAN_PH_HOLD || sm->scan.phase == SCAN_PH_RESUME;
+		// A scan beside the selected channel talks on the selected one, unless the UI armed the signal (RSCAN_TAKE)
+		sm->scan_keep = on_signal && (sm->scan_src == SCAN_SRC_HERE || sm->scan_take);
+		on_signal = on_signal && (sm->scan_src == SCAN_SRC_HERE || sm->scan_take);
 		scan_stop(sm, !on_signal, now_ms);
 	}
 #endif
@@ -8141,6 +8343,17 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
 	uint8_t vfo_index = sm->vfo_idx;
 	uint16_t zone = sm->view.zone_index, pos = sm->view.zone_pos;
 	const zone_t *z = sm->have_channels ? &sm->zone : NULL;
+#if CONFIG_SCAN
+	static zone_t scan_buf;		// only the radio task uses it
+	if (scan_on(&sm->scan) && sm->scan_src != SCAN_SRC_HERE) {
+		// A scan beside the selected channel: power up on the selected one
+		if (sm->scan_zone_origin != zone) {
+			z = read_zone(sm->scan_zone_origin, &scan_buf) ? &scan_buf : NULL;
+		}
+		zone = sm->scan_zone_origin;
+		pos = sm->scan.origin_pos;
+	}
+#endif
 #if CONFIG_SCAN && CONFIG_DUAL_WATCH
 	zone_t buf;
 	if (dual_running(sm) && !dual_here(sm, sm->dual_sel)) {
@@ -8474,6 +8687,12 @@ static void reload(radio_sm_t *sm, uint32_t now_ms)
 {
 	settings_t *st = &st_copy;
 	roam_cancel(sm, now_ms);	// back to the site the search started from first
+#if CONFIG_SCAN
+	if (scan_on(&sm->scan) && sm->scan_src != SCAN_SRC_HERE) {
+		sm->scan_keep = false;
+		scan_stop(sm, true, now_ms);	// a scan beside the selected channel: back on it before the codeplug moves
+	}
+#endif
 	settings_read(st);
 #if CONFIG_DMR_ROAMING
 	memcpy(sm->roam_zones, st->roam_zones, sizeof(sm->roam_zones));
@@ -8556,6 +8775,16 @@ static void detour_mark(radio_sm_t *sm, uint32_t backstop_ms, uint32_t now_ms)
 		return;		// view.detour.armed stays false: the debug link answers BUSY and the host tries again
 	}
 	radio_detour_home_t *h = &sm->detour;
+#if CONFIG_SCAN
+	// A scan beside the selected channel: the radio goes back on it, and the scan starts again from there
+	bool beside = scan_on(&sm->scan) && sm->scan_src != SCAN_SRC_HERE;
+	uint8_t beside_kind = (uint8_t)sm->scan.kind, beside_src = sm->scan_src;
+	uint32_t beside_arg = sm->scan_arg;
+	if (beside) {
+		sm->scan_keep = false;
+		scan_stop(sm, true, now_ms);
+	}
+#endif
 	memset(h, 0, sizeof(*h));
 	keep_save(sm, &h->keep);
 	h->monitor = sm->view.monitor;
@@ -8572,6 +8801,11 @@ static void detour_mark(radio_sm_t *sm, uint32_t backstop_ms, uint32_t now_ms)
 		h->dual[0] = sm->dual[0];
 		h->dual[1] = sm->dual[1];
 		h->dual_sel = sm->dual_sel;
+	}
+	if (beside) {
+		h->scan_kind = beside_kind;
+		h->scan_src = beside_src;
+		h->scan_arg = beside_arg;
 	}
 #endif
 #if CONFIG_P25
@@ -8682,7 +8916,7 @@ static bool detour_return(radio_sm_t *sm, uint8_t why, uint32_t now_ms)
 	if (h->scan_kind == SCAN_DUAL) {
 		dual_start(sm, h->dual, h->dual_sel, now_ms);
 	} else if (h->scan_kind != SCAN_OFF) {
-		scan_start(sm, h->scan_kind, h->scan_lo_hz, h->scan_hi_hz, now_ms);
+		scan_start(sm, h->scan_kind, h->scan_src, h->scan_arg, h->scan_lo_hz, h->scan_hi_hz, now_ms);
 	}
 #endif
 	d->armed = false;
@@ -9979,7 +10213,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #endif
 	case RREQ_SCAN_VFO:
 		if (!busy && !sm->ptt) {
-			scan_start(sm, SCAN_VFO, (uint32_t)req->arg, req->arg2, now_ms);
+			scan_start(sm, SCAN_VFO, SCAN_SRC_HERE, 0, (uint32_t)req->arg, req->arg2, now_ms);
 		}
 		break;
 #endif
@@ -10266,7 +10500,7 @@ static bool save_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 	uint32_t t = now_ms - sm->save_ms;
 	if (sm->save_asleep) {
-		uint32_t sleep_ms = (uint32_t)RADIO_SAVE_SLEEP_MS << (sm->set.rx_save - 1u);	// x1, x2, x4
+		uint32_t sleep_ms = (uint32_t)RADIO_SAVE_SLEEP_MS * sm->set.rx_save;	// x1, x2, x3
 		if (t >= sleep_ms) {
 			board.radio->rx_sleep(false);
 			sm->save_asleep = false;

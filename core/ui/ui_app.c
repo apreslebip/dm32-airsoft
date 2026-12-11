@@ -19,10 +19,12 @@
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
 #if CONFIG_AB_UI
+#include "ab_aqui.h"
 #include "ab_ds.h"
 #include "ab_home_radio.h"
+#include "ab_keys.h"
+#include "ab_nf.h"
 #include "ab_msg.h"
-#include "ab_fm.h"
 #include "ab_hooks.h"
 #include "ab_store.h"
 #include "ab_theme.h"
@@ -258,6 +260,15 @@ void ui_go_home(void)
 	update_focus_target();
 	dirty = true;
 }
+
+#if CONFIG_AB_UI
+void ui_go_apps(uint8_t focus)
+{
+	ui_go_home();
+	ui_push(SCR_AB_APPS, 0);
+	ab_apps_focus(focus);
+}
+#endif
 
 // --- filtered lists (SF_FILTER): the rows whose label matches the T9 keys typed ---
 
@@ -657,7 +668,7 @@ static void handle_event(const ui_event_t *ev)
 			banner(UI_BANNER_MESSAGE, false, ev->id, title, got ? m.text : ev->text);
 		}
 		ui_st.banner.msg = ev->index;
-		if (ui_st.message_tone)
+		if (ui_st.message_tone && !CONFIG_AB_UI)	// Après le bip: a message waits silently on its card
 			ui_svc_beep(UI_BEEP_MESSAGE);
 		vibrate(UI_VIBE_MESSAGE);
 		break;
@@ -769,7 +780,8 @@ static void handle_event(const ui_event_t *ev)
 	case UI_EV_SCAN_STOPPED:
 		break;
 	case UI_EV_ZONE_OFFER:
-		sb_str(&b, ev->index ? TR(SHARE_BANNER_CHANNEL_FROM, GLYPH_DOWNLOAD " Channel from ") :
+		sb_str(&b, ev->index == 2 ? GLYPH_DOWNLOAD " Messages de " :	// short texts (Après le bip's own screen)
+			ev->index ? TR(SHARE_BANNER_CHANNEL_FROM, GLYPH_DOWNLOAD " Channel from ") :
 			TR(SHARE_BANNER_ZONE_FROM, GLYPH_DOWNLOAD " Zone from "));
 		station(&b, ev);
 		banner(UI_BANNER_ZONE_OFFER, false, ev->id, title, ev->text);
@@ -828,7 +840,11 @@ static void banner_open(void)
 		ui_push(SCR_MESSAGE, msg);
 #if CONFIG_ZONE_SHARE
 	else if (kind == UI_BANNER_ZONE_OFFER)
+#if CONFIG_AB_UI
+		ui_push(SCR_AB_RECU, 0);	// Après le bip's "Reçu par radio"
+#else
 		ui_push(SCR_OFFER, 0);
+#endif
 #endif
 #if CONFIG_APRS_RX
 	else if (kind == UI_BANNER_APRS_MESSAGE)
@@ -930,13 +946,22 @@ static bool dmon_at_press;	// the hear all latch when the monitor key went down 
 // Digital monitor (the DMR hear all latch: every talkgroup on the slot and color code)
 static inline const char *dmon_text(bool on)
 {
+#if CONFIG_AB_UI
+	(void)on;
+	return "Monitor";		// the simulator's skAct: one word
+#else
 	return on ? TR(DMON_TOAST_ON, "Digital monitor on") : TR(DMON_TOAST_OFF, "Digital monitor off");
+#endif
 }
 #endif
 
 // The key lock toasts, with a shorter form for the narrow displays (text alternates, font.h)
 static inline const char *locked_text(bool star)
 {
+#if CONFIG_AB_UI
+	(void)star;
+	return "Verrouillé";	// the simulator's word for a key while locked (# held unlocks: the bar says so)
+#endif
 	return star ?
 		TR(LOCK_HINT_HOLD_STAR, TEXT_ALT_OPEN "Keys locked: hold * to unlock"
 			TEXT_ALT_NEXT "Locked: hold * to unlock" TEXT_ALT_CLOSE) :
@@ -1162,77 +1187,234 @@ bool ui_talk_step(int dir)
 #endif
 
 #if CONFIG_AB_UI
-// Après le bip: Home's keys as the simulator's grammar has them (dm32/index.html, "Grammaire des touches"): P1 acts on
-// what the screen shows (reads the waiting message, or the active card's settings), P2 opens the menu, OK the choice of
-// what sits under A, Up / Down go from one card to the other, the knob changes the active card's value (the DMR
-// destination, or the FM channel), Back marks the messages read. Holds and the other keys keep the radio's meanings.
-// The card settings, the menu and the choice under A are the radio's own screens until ours replace them
+// Après le bip: Home's keys as the simulator's key() has them (dm32/index.html, case 'home'; "Grammaire des touches").
+// The simulator's keys: P1 (left) and P2 (right), OK, ⌂ (Back), ▲▼, the knob, * and #, a short press and a held one.
+// A key held sends its long press, then repeats on the radio: one action per hold, the repeats are taken here
+static void ab_next_list(void)
+{
+	static char msg[CODEPLUG_NAME_LEN + 16];
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on) {
+		// dual watch: the selected card's zone, and the watch goes on
+		uint8_t sel = ui_st.dual.sel;
+		(void)ui_dual_zone_step(1);
+		snprintf(msg, sizeof msg, sel ? "B : liste %s" : "Liste %s", ui_st.dual.pane[sel].zone);
+		ui_toast(msg);
+		return;
+	}
+#endif
+	uint16_t n = codeplug_zone_count();
+	static zone_t z;	// large: not on the task's stack
+	uint16_t zi = (uint16_t)((view->zone_index + 1u) % (n ? n : 1u));
+	if (n < 2 || !codeplug_zone(zi, &z))
+		return;
+	radio_req_zone(zi);
+	snprintf(msg, sizeof msg, "Liste %s", z.name);
+	ui_toast(msg);
+}
+
+static bool sk1_pending;		// a caller called alone: his call's reply window must not take PTT back
+static uint32_t sk1_idle_ms;		// when his call ended
+
+// Every view: the call SK1 answered alone ends; the reply window it opens (PTT answers that call's group) goes, so
+// PTT stays on the caller alone (UX: DMR 1, "Destinataire gardé")
+static void ab_sk1_tick(void)
+{
+#if CONFIG_DMR
+	if (!sk1_pending || view->state == RS_RX)
+		return;
+	if (view->dmr.reply_active) {
+		radio_req_reply_cancel();
+		sk1_pending = false;
+	} else if (sk1_idle_ms == 0) {
+		sk1_idle_ms = now ? now : 1u;
+	} else if (now - sk1_idle_ms > 2000u) {
+		sk1_pending = false;	// no reply window came
+	}
+#endif
+}
+
+// P2 held: save A's frequency, the new frequency wizard at its name (step 3)
+static void ab_save_a(void)
+{
+	uint32_t hz = view->ch.rx_hz;
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on && ui_st.dual.sel)
+		hz = ui_st.dual.pane[0].rx_hz;
+#endif
+	ab_nf_preset(hz, 0);
+	ui_push(SCR_AB_NF, AB_NF_FROM_A);
+}
+
+// SK1 while a call is heard on A (the receive screen): the caller alone, as a private call for now. Only then; the
+// key keeps its function from Touches otherwise. A monitor key's press is its two edges: the radio has toggled
+// digital monitor on the release by then, so the latch goes back as it was
+static bool ab_sk1_reply(const input_event_t *ev)
+{
+	static bool taken;
+	static uint32_t src;
+	static char name[CODEPLUG_NAME_LEN + 12];
+	if (ab_sk_of(ev) != 0)
+		return false;
+	bool raw = ev->gesture == GESTURE_DOWN || ev->gesture == GESTURE_UP;
+	if (ev->gesture == GESTURE_DOWN || (!raw && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG) && !taken)) {
+		taken = sp == 0 && !ui_st.locked && ab_rx_on_a(view, &ui_st);
+		if (!taken)
+			return false;
+#if CONFIG_DMR
+		src = view->dmr.call.src;
+		if (view->dmr.call.src_name[0])
+			snprintf(name, sizeof name, "%s", view->dmr.call.src_name);
+		else
+			snprintf(name, sizeof name, "ID %lu", (unsigned long)src);
+#endif
+		if (ev->gesture == GESTURE_DOWN)
+			return true;		// the release calls
+	} else if (!taken) {
+		return false;
+	} else if (ev->gesture != GESTURE_UP) {
+		return true;			// the long press of a held monitor key
+	}
+	taken = false;
+#if CONFIG_DMR
+	if (ev->action == ACT_MONITOR && view->ch.mode == RADIO_MODE_DMR)
+		ui_svc_hear_all(dmon_at_press);
+#endif
+	if (ui_svc_talk_to(src, true, UI_TALK_TEMPORARY)) {
+		sk1_pending = true;
+		sk1_idle_ms = 0;
+		static char msg[CODEPLUG_NAME_LEN + 32];
+		snprintf(msg, sizeof msg, "Appel privé : %s", name);
+		ui_toast(msg);
+	}
+	return true;
+}
+
 static bool ab_home_key(const input_event_t *ev)
 {
-	if (ev->action == ACT_SELECT && ev->gesture == GESTURE_LONG) {
-		ui_push(SCR_AB_LISTES, 0);
+	bool press = ev->gesture == GESTURE_PRESS, held = ev->gesture == GESTURE_LONG;
+	bool once = press || held;		// the simulator's key, short or held
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
+		if (once)
+			ui_push(SCR_AB_NF, (uint16_t)('0' + (ev->action - ACT_DIGIT_0)));	// the new frequency wizard
 		return true;
 	}
-	if (ev->gesture != GESTURE_PRESS && !(ev->action == ACT_ENC_STEP || (is_nav(ev) && ev->gesture == GESTURE_REPEAT)))
-		return false;
-	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && ev->gesture == GESTURE_PRESS) {
-		ui_push(SCR_AB_NF, (uint16_t)('0' + (ev->action - ACT_DIGIT_0)));	// a frequency typed: the new frequency wizard
-		return true;
-	}
+	bool hit = ab_scan_hit(view, &ui_st), on_scan = ab_scan_ptt(&ui_st);
 	switch (ev->action) {
+	case ACT_USER_1:		// P1 held where it sends its own function (the DM-32's left key)
+	case ACT_USER_4:		// P2 held
+		if (held) {
+			if (ev->action == ACT_USER_1)
+				ab_next_list();
+			else
+				ab_save_a();
+		}
+		return true;		// and the repeats
 	case ACT_NAV_LEFT:		// P1: read, note what the scan stopped on, the scan's list, or the card's settings
+		if (held) {
+			ab_next_list();
+			return true;
+		}
+		if (!press)
+			return true;
 		if (ui_st.unread > 0) {
 			ui_push(SCR_AB_MSGS, 0);
-		} else if (ab_scan_hit(view, &ui_st)) {
+		} else if (hit) {
 			uint16_t tone = view->ch.mode == RADIO_MODE_FM && view->ch.rx_tone.type == TONE_CTCSS ?
 				view->ch.rx_tone.value : 0;
 			static char noted[24];
 			if (ab_note_add(view->ch.rx_hz, tone, "")) {
+				if (ui_st.scanning)
+					(void)ui_svc_scan_skip();	// the scan goes on at once (the simulator's hit = false)
 				snprintf(noted, sizeof noted, "Noté · n° %u", (unsigned)ab_note_count());
 				ui_toast(noted);
 			} else
 				ui_toast("Pas de place pour la note");
-		} else if (ui_st.scanning) {
+		} else if (on_scan) {
 			ui_push(SCR_AB_SCANLIST, 0);
 		} else {
 			ui_push(SCR_AB_TILES, 0);
 		}
 		return true;
-	case ACT_QUICK:			// *: skip what the scan stopped on
-		if (ab_scan_hit(view, &ui_st)) {
-			ui_toast(ui_svc_scan_skip() ? "Ignoré" : "Pas de saut ici");
+	case ACT_NAV_RIGHT:		// P2: the menu; held: save A's frequency
+		if (held)
+			ab_save_a();
+		else if (press)
+			ui_push(SCR_AB_APPS, 0);
+		return true;
+	case ACT_QUICK:			// *: skip what the scan stopped on, else the widget's sound
+		if (!once)
+			return true;
+		if (ui_st.scanning && hit) {
+			(void)ui_svc_scan_skip();
+			ui_toast("Ignoré");
 			return true;
 		}
-		return false;
-	case ACT_NAV_RIGHT:		// P2
-		ui_push(SCR_AB_APPS, 0);
+		bool widget = ui_st.scanning;
+#if CONFIG_DUAL_WATCH
+		widget = widget || ui_st.dual.on;
+#endif
+		if (!widget) {
+			ui_toast("Pas de widget");
+			return true;
+		}
+		ab_widget_mute_set(!ab_widget_muted());
+		ui_toast(ab_widget_muted() ? "Son du widget coupé" : "Son du widget remis");
+		return true;
+	case ACT_CONTEXT:		// #: the messages (held: the lock, before this)
+		if (press)
+			ui_push(SCR_AB_MSGS, 0);
 		return true;
 	case ACT_SELECT:		// OK: what sits under A; held: Listes
-		ui_push(SCR_AB_SOUSA, 0);
+		if (held)
+			ui_push(SCR_AB_LISTES, 0);
+		else if (press)
+			ui_push(SCR_AB_SOUSA, 0);
 		return true;
 	case ACT_NAV_UP:
 	case ACT_NAV_DOWN:
-#if CONFIG_DUAL_WATCH
-		if (ui_st.dual.on)
-			ui_dual_select(ui_st.dual.sel ? 0u : 1u);
-#endif
-		return true;
-	case ACT_ENC_STEP:
-#if CONFIG_DMR
-		if (view->ch.mode == RADIO_MODE_DMR && !view->vfo && ui_talk_step(nav_dir(ev)))
+		// Down held: Sous A. Up / Down: PTT from one card to the other (Down on a scan hit takes PTT there)
+		if (held && ev->action == ACT_NAV_DOWN) {
+			ui_push(SCR_AB_SOUSA, 0);
 			return true;
+		}
+		if (!once)
+			return true;
+		if (ui_st.scanning) {
+			ab_scan_ptt_set(hit && ev->action == ACT_NAV_DOWN ? true : !on_scan);
+			return true;
+		}
+#if CONFIG_DUAL_WATCH
+		if (ui_st.dual.on) {
+			ui_dual_select(ui_st.dual.sel ? 0u : 1u);
+			return true;
+		}
+#endif
+		ui_toast("Rien sous A : ▼ maintenu");
+		return true;
+	case ACT_ENC_STEP:		// the knob: who DMR voice goes to (A qui's list), the channel in FM
+#if CONFIG_DMR
+		if (view->ch.mode == RADIO_MODE_DMR && !view->vfo) {
+			(void)ab_aqui_step(nav_dir(ev));
+			return true;
+		}
 #endif
 		radio_req_channel_step(nav_dir(ev));
 		return true;
-	case ACT_BACK:
+	case ACT_BACK:			// ⌂ (short or held): mark read, else back to the group; nothing else here
+		if (!once)
+			return true;
 		if (ui_st.unread > 0) {
 			for (uint16_t i = 0, n = ui_svc_msg_count(); i < n; i++)
 				ui_svc_msg_read(i);
 			ui_st.unread = 0;
 			ui_toast("Marqué lu");
-			return true;
+		} else if (ab_priv_now(view)) {
+			radio_req_clear_temporary();
+			ui_svc_talk_to(0, false, UI_TALK_DEFAULT);
+			ui_toast("Retour au groupe");
 		}
-		return false;
+		return true;
 	default:
 		return false;
 	}
@@ -1382,9 +1564,8 @@ void ui_home_draw(void)
 #if !CONFIG_AB_UI
 	ui_draw_home(view, &ui_st);
 #else
-	// Home, whatever the way (Back held skips the screens' keys): the backlight, the beeps and A come back
+	// Home, whatever the way (Back held skips the screens' keys): the backlight and the beeps come back
 	ab_discret_leave();
-	ab_fm_leave();
 	ab_home_reached();
 	// the simulator's transmit and receive screens while PTT is held or a DMR call comes in
 	static ab_call_t c;
@@ -2097,6 +2278,7 @@ void ui_app_init(void)
 	ab_theme_use(ab_pref_get(AB_PREF_THEME));	// our screens' colors, as kept
 	ui_svc_apply(UI_SET_KEY_TONES, 0);	// FieldDM: no key beeps, LEDs always dark
 	ui_svc_leds_dark(true);
+	ab_picker_init();
 #endif
 #if CONFIG_DMR_ROAMING
 	roams_known = false;
@@ -2332,6 +2514,10 @@ void ui_app_key(const input_event_t *ev)
 #if CONFIG_DMR
 	if (ev->action == ACT_MONITOR && ev->gesture == GESTURE_DOWN)
 		dmon_at_press = view->dmr.hear_all_latch;
+#if CONFIG_AB_UI
+	if (ab_sk1_reply(ev))
+		return;
+#endif
 	if (ev->action == ACT_MONITOR && ev->gesture == GESTURE_UP && ev->value == 0 &&
 	    view->ch.mode == RADIO_MODE_DMR && !view->monitor)
 		ui_toast(dmon_text(!dmon_at_press));
@@ -2371,26 +2557,39 @@ void ui_app_key(const input_event_t *ev)
 	// is a delete. It unlocks from anywhere (auto lock can lock with a menu open)
 	bool typing = stack[sp].scr == SCR_TEXT || stack[sp].scr == SCR_APRS_TO ||
 		stack[sp].scr == SCR_MESSAGE_TEXT;
+#if CONFIG_AB_UI
+	// Après le bip: # held locks from Home and unlocks (the simulator's key grammar); * held is not the lock
+	bool lock_key = ev->action == ACT_CONTEXT && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked);
+#else
 	bool lock_key = has_quick_key ? (ev->action == ACT_QUICK && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked)) :
 		(ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && ui_st.locked);
 	// A board whose OK hold is held OK locks with long BACK from Home instead (board.lock_on_back)
 	if (board.lock_on_back && ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked))
 		lock_key = true;
+#endif
 	// A side key set to key lock (keyassign.h) locks and unlocks on a press or a long press, as long QUICK does
 	if (ev->action == ACT_LOCK && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG))
 		lock_key = true;
 	if (ui_st.locked) {
 		if (lock_key) {
 			set_locked(false);
+#if CONFIG_AB_UI
+			ui_toast("Déverrouillé");
+#else
 			ui_toast(TR(LOCK_TOAST_UNLOCKED, "Keys unlocked"));
+#endif
 		} else if (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG || ev->action == ACT_ENC_STEP) {
 			ui_toast(locked_text(has_quick_key));
 		}
 		return;
 	}
-	if (lock_key && (has_quick_key || board.lock_on_back || ev->action == ACT_LOCK)) {
+	if (lock_key && (CONFIG_AB_UI || has_quick_key || board.lock_on_back || ev->action == ACT_LOCK)) {
 		set_locked(true);
+#if CONFIG_AB_UI
+		ui_toast("Clavier verrouillé");
+#else
 		ui_toast(locked_text(true));
+#endif
 		return;
 	}
 #if CONFIG_HOTSPOT
@@ -2410,7 +2609,8 @@ void ui_app_key(const input_event_t *ev)
 	}
 #endif
 	// Long BACK = Home from anywhere; long CONTEXT = the talk target picker (P3; as the keycap and the AnyTone radios)
-	if (ev->action == ACT_BACK && ev->gesture == GESTURE_LONG) {
+	// Après le bip: on Home, Back held is Back (the simulator: EXIT held goes Home from elsewhere only)
+	if (ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && !(CONFIG_AB_UI && sp == 0)) {
 		ui_go_home();
 		return;
 	}
@@ -2719,6 +2919,7 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 {
 #if CONFIG_AB_UI
 	ab_view_tick(v, now_ms);
+	ab_widget_tick(v, &ui_st);	// the widget's sound, cut with * on Home
 	ab_store_poll();		// a write the flash was busy for goes again
 #endif
 	static uint32_t serial_seen;
@@ -2726,6 +2927,11 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 	ui_app_set_view(v);
 	now = now_ms;
 	ui_st.now_ms = now_ms;
+#if CONFIG_AB_UI
+	ab_sk1_tick();
+	if (ab_priv_tick(v, now_ms) && sp == 0)
+		ui_toast("Retour au groupe");	// elsewhere it goes back without a word (the simulator redraws)
+#endif
 #if CONFIG_VOLUME_BAR
 	knob_tick(v);
 #endif

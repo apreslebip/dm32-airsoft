@@ -68,6 +68,8 @@ WEAK void ui_svc_t3_dial(const char *digits) { (void)digits; }
 WEAK bool ui_svc_t3_cli(uint32_t gw, char *out, size_t len) { (void)gw; (void)out; (void)len; return false; }
 #endif
 WEAK bool ui_svc_scan_skip(void) { return false; }
+WEAK bool ui_svc_scan_src(uint8_t src, uint16_t zone) { (void)src; (void)zone; return false; }
+WEAK bool ui_svc_scan_take(bool take) { (void)take; return false; }
 WEAK bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel) { (void)ref; (void)sel; return false; }
 WEAK bool ui_svc_dual_get(ui_dual_ref_t ref[2], uint8_t *sel) { (void)ref; (void)sel; return false; }
 WEAK bool ui_svc_vfo_get(uint8_t index, channel_t *out) { (void)index; (void)out; return false; }
@@ -94,6 +96,7 @@ WEAK void ui_svc_poll(void)
 #endif
 }
 WEAK void ui_svc_keys_poll(void) { }
+WEAK void ui_svc_keys_apply(void) { }
 // Without key assignment no home key sends ACT_HOME_KEY_n: every action is the key map's
 WEAK uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home) { (void)gesture; (void)home; return action; }
 WEAK bool ui_svc_key_offered(uint8_t id, int32_t value) { (void)id; (void)value; return false; }
@@ -209,11 +212,19 @@ WEAK uint8_t ui_svc_zone_send(uint16_t zone, uint16_t pos, bool one, uint32_t ds
 	return 0;
 }
 WEAK bool ui_svc_zone_send_cancel(void) { return false; }
+WEAK bool ui_svc_zone_send_busy(void) { return false; }
 WEAK bool ui_svc_zone_offer(ui_zone_offer_t *out) { (void)out; return false; }
 WEAK void ui_svc_zone_offer_open(uint32_t serial) { (void)serial; }
 WEAK bool ui_svc_zone_offer_pending(void) { return false; }
 WEAK bool ui_svc_zone_offer_channel(uint32_t serial, uint16_t i, ui_zone_offer_ch_t *out) { (void)serial; (void)i; (void)out; return false; }
 WEAK void ui_svc_zone_offer_reject(uint32_t serial) { (void)serial; }
+WEAK uint8_t ui_svc_text_send(const char *name, const char *const *texts, uint8_t n, uint32_t dst, bool group)
+{
+	(void)name; (void)texts; (void)n; (void)dst; (void)group;
+	return 0;
+}
+WEAK bool ui_svc_zone_offer_text(uint32_t serial, uint8_t i, char out[33]) { (void)serial; (void)i; (void)out; return false; }
+WEAK bool ui_svc_zone_offer_replaces(uint32_t serial, char out[17]) { (void)serial; (void)out; return false; }
 WEAK bool ui_svc_zone_offer_import(uint32_t serial, uint16_t zone) { (void)serial; (void)zone; return false; }
 
 // Safe defaults (P7): no auto-transmit feature on, tones on, hints on

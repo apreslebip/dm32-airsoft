@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 Après le bip
-// Where Après le bip's store (ab_store.h) is kept on the radio. The lists (notes, quick messages, FM stations) are key
+// Where Après le bip's store (ab_store.h) is kept on the radio. The lists (notes, quick messages) are key
 // families of the codeplug settings area (docs/spec/codeplug-settings.md 3, CODEPLUG_KEY_UI_*): one record per entry,
 // kept across power off, firmware updates and codeplug writes that don't carry the area. Each change is one journaled
 // sector rewrite, run as a storage job so the UI never waits for the flash. The small prefs are settings
@@ -16,7 +16,7 @@
 #include "storage/storage.h"
 #include "hal_time.h"
 
-static const uint16_t base[AB_LIST_COUNT] = { CODEPLUG_KEY_UI_NOTE, CODEPLUG_KEY_UI_QUICK, CODEPLUG_KEY_UI_STATION };
+static const uint16_t base[AB_LIST_COUNT] = { CODEPLUG_KEY_UI_NOTE, CODEPLUG_KEY_UI_QUICK };
 
 _Static_assert(AB_PREF_COUNT <= sizeof(((settings_t *)0)->ui_ext_pref), "ab_pref_t outgrew settings_t.ui_ext_pref");
 
@@ -42,8 +42,8 @@ void ab_store_load_hook(void)
 static void save_job(void *ctx)
 {
 	(void)ctx;
-	static uint8_t recs[AB_NOTES_MAX + AB_QUICK_MAX + AB_STATIONS_MAX][AB_REC_MAX];
-	static codeplug_kv_op_t ops[AB_NOTES_MAX + AB_QUICK_MAX + AB_STATIONS_MAX];
+	static uint8_t recs[AB_NOTES_MAX + AB_QUICK_MAX][AB_REC_MAX];
+	static codeplug_kv_op_t ops[AB_NOTES_MAX + AB_QUICK_MAX];
 	uint32_t g = ab_store_generation();
 	uint8_t n = 0;
 	for (int l = 0; l < AB_LIST_COUNT; l++) {

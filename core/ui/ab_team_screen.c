@@ -5,17 +5,111 @@
 #include <stdio.h>
 #include <string.h>
 #include "ab_team.h"
+#include "ab_aqui.h"
+#include "ab_cot.h"
 #include "ab_hooks.h"
+#include "ab_ident.h"
 #include "ab_msg.h"
 #include "ab_pos.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
+#if CONFIG_AB_POSITION
+#include "dmr/dmrDataService.h"
+_Static_assert(DMR_UDP_PORT_COT == AB_COT_PORT, "the data service hands over the events sent to the command post");
+#endif
 
 static ab_team_mate_t team[AB_TEAM_HEARD];
+static uint32_t team_now;	// the time the table is at
+
+// The roles heard, by ID (a radio may send its position before it is heard on voice); the oldest goes when full
+static struct {
+	uint32_t id;
+	uint8_t role;
+} roles[AB_TEAM_ROLES];
+static uint8_t roles_next;
+
+// The events the radio task hands over (ab_team_role_rx): one writer, one reader, each moving its own index
+#define RX_RING	4
+static struct {
+	uint32_t id;
+	uint8_t role;
+} rx_ring[RX_RING];
+static volatile uint8_t rx_head, rx_tail;
 
 void ab_team_clear(void)
 {
 	memset(team, 0, sizeof team);
+	memset(roles, 0, sizeof roles);
+	roles_next = 0;
+	rx_tail = rx_head;
+	team_now = 0;
+}
+
+void ab_team_now(uint32_t now_ms)
+{
+	team_now = now_ms;
+}
+
+void ab_team_role_heard(uint32_t id, uint8_t role)
+{
+	if (id == 0 || role >= AB_ROLES)
+		return;
+	for (uint8_t i = 0; i < AB_TEAM_ROLES; i++)
+		if (roles[i].id == id) {
+			roles[i].role = role;
+			return;
+		}
+	roles[roles_next].id = id;
+	roles[roles_next].role = role;
+	roles_next = (uint8_t)((roles_next + 1u) % AB_TEAM_ROLES);
+}
+
+int ab_team_role(uint32_t id)
+{
+	for (uint8_t i = 0; id != 0 && i < AB_TEAM_ROLES; i++)
+		if (roles[i].id == id)
+			return roles[i].role;
+	return -1;
+}
+
+void ab_team_role_rx(uint32_t src, const uint8_t *ev, int length)
+{
+	char atak[24];
+	int r;
+	if (src == 0 || length <= 0 || !ab_cot_role(ev, (size_t)length, atak, sizeof atak) || (r = ab_role_atak(atak)) < 0)
+		return;
+	uint8_t next = (uint8_t)((rx_head + 1u) % RX_RING);
+	if (next == rx_tail)
+		return;		// the UI hasn't taken the others yet: this one is lost, the next position brings it again
+	rx_ring[rx_head].id = src;
+	rx_ring[rx_head].role = (uint8_t)r;
+	rx_head = next;
+}
+
+// The roles the radio task handed over, into the table
+static void roles_take(void)
+{
+	while (rx_tail != rx_head) {
+		ab_team_role_heard(rx_ring[rx_tail].id, rx_ring[rx_tail].role);
+		rx_tail = (uint8_t)((rx_tail + 1u) % RX_RING);
+	}
+}
+
+#if CONFIG_AB_POSITION
+// The DMR data service: a UDP datagram to us on the command post's port (dmrDataService.h), from the radio task
+void dmrDataServiceCotRx(uint32_t src, const uint8_t *payload, int length)
+{
+	ab_team_role_rx(src, payload, length);
+}
+#endif
+
+// A copy as the lists show it: an old position said so, the role heard
+static void out_copy(const ab_team_mate_t *e, ab_team_mate_t *out)
+{
+	*out = *e;
+	uint32_t age = team_now - e->pos_ms;
+	out->old = e->has_pos && (int32_t)age >= 0 && age >= AB_TEAM_POS_OLD_MS;
+	out->role = (int8_t)ab_team_role(out->id);
 }
 
 #if CONFIG_DMR
@@ -36,6 +130,8 @@ void ab_team_heard(const radio_dmr_call_t *c, uint8_t card, uint32_t when_ms)
 		e->id = c->src;
 	}
 	e->heard_ms = when_ms;
+	if ((int32_t)(when_ms - team_now) > 0)
+		team_now = when_ms;
 	e->cards |= card;
 	if (c->src_name[0])
 		snprintf(e->name, sizeof e->name, "%s", c->src_name);
@@ -55,6 +151,8 @@ void ab_team_from_view(const radio_view_t *v, uint8_t card, uint32_t now_ms)
 #if CONFIG_DMR
 	static uint32_t last_seen;	// the last call's time already taken
 	const radio_dmr_view_t *d = &v->dmr;
+	team_now = now_ms;
+	roles_take();
 	// a call that plays (not one on another talkgroup we don't play, not ours)
 	if (d->state == RDMR_RX && d->call.src != d->own_id)
 		ab_team_heard(&d->call, card, now_ms);
@@ -66,7 +164,8 @@ void ab_team_from_view(const radio_view_t *v, uint8_t card, uint32_t now_ms)
 #else
 	(void)v;
 	(void)card;
-	(void)now_ms;
+	team_now = now_ms;
+	roles_take();
 #endif
 }
 
@@ -99,7 +198,7 @@ bool ab_team_get(uint8_t i, ab_team_mate_t *out)
 			if (j != k && team[j].id != 0 && (before(&team[j], &team[k]) || (!before(&team[k], &team[j]) && j < k)))
 				rank++;
 		if (rank == i) {
-			*out = team[k];
+			out_copy(&team[k], out);
 			return true;
 		}
 	}
@@ -110,7 +209,7 @@ bool ab_team_find(uint32_t id, ab_team_mate_t *out)
 {
 	for (uint8_t k = 0; id != 0 && k < AB_TEAM_HEARD; k++)
 		if (team[k].id == id) {
-			*out = team[k];
+			out_copy(&team[k], out);
 			return true;
 		}
 	return false;
@@ -144,7 +243,7 @@ void ab_team_age(uint32_t since_ms, uint32_t now_ms, char *out, uint8_t len)
 	if (s < 60u)
 		snprintf(out, len, "%lu s", (unsigned long)s);
 	else
-		snprintf(out, len, "%lu min", (unsigned long)(s / 60u));
+		snprintf(out, len, "%lu min", (unsigned long)((s + 30u) / 60u));
 }
 
 void ab_view_tick(const radio_view_t *v, uint32_t now_ms)
@@ -159,6 +258,22 @@ void ab_view_tick(const radio_view_t *v, uint32_t now_ms)
 	ab_ptt_sync();
 	ab_msg_cards_tick();
 	ab_discret_tick(now_ms);
+	ab_msg_tick(now_ms);
+	// PTT on A qui talked to its row and keeps it: Home follows when the transmission ends, as in the simulator
+	static bool aqui_tx;
+	uint8_t top = ui_frame()->scr;
+	bool tx = v->state == RS_TX && !v->tx_auto;
+	if (top == SCR_AB_AQUI && tx) {
+		if (!aqui_tx)
+			ab_aqui_keep();
+		aqui_tx = true;
+	}
+	else if (!tx && aqui_tx) {
+		aqui_tx = false;
+		if (top == SCR_AB_AQUI)
+			ui_go_home();
+	} else if (top != SCR_AB_AQUI)
+		aqui_tx = false;
 	// Equipe and Fiche show the age of the positions: drawn again once a second
 	static uint32_t aged;
 	uint8_t scr = ui_frame()->scr;

@@ -73,28 +73,33 @@ static void enter(void)
 	sel = 0;
 }
 
-// A on the note: the VFO on its frequency, in FM, with its CTCSS both ways (none clears the VFO's)
+// OK on the note: the selected card's VFO (A, or B in dual watch) on its frequency, in FM, with its CTCSS both ways
+// (none clears the VFO's)
 static void listen(void)
 {
 	static char msg[32];
 	ab_note_t n;
 	if (!ab_note_get(sel, &n))
 		return;
+	char card = 'A';
 #if CONFIG_DUAL_WATCH
 	if (ui_st.dual.on && ui_st.dual.sel) {
-		ui_toast("Pas encore sur la radio");	// B is selected: the VFO would go on B
-		return;
+		if (!ui_dual_vfo_set(n.hz))
+			return;
+		card = 'B';
 	}
 #endif
-	radio_req_vfo(true);
-	radio_req_vfo_set(n.hz);
+	if (card == 'A') {
+		radio_req_vfo(true);
+		radio_req_vfo_set(n.hz);
+	}
 #if CONFIG_FM
 	ui_svc_mode(RADIO_MODE_FM);
 #endif
 	subtone_t t = { .type = n.ctcss_dhz ? TONE_CTCSS : TONE_NONE, .value = n.ctcss_dhz };
 	radio_req_tone(RADIO_TONE_BOTH, t);
 	ui_go_home();
-	int k = snprintf(msg, sizeof msg, "A sur %lu.%03lu", (unsigned long)(n.hz / 1000000u),
+	int k = snprintf(msg, sizeof msg, "%c sur %lu.%03lu", card, (unsigned long)(n.hz / 1000000u),
 			 (unsigned long)(n.hz / 1000u % 1000u));
 	if (n.ctcss_dhz && k > 0 && (size_t)k < sizeof msg)
 		snprintf(msg + k, sizeof msg - (size_t)k, " · %u.%u", n.ctcss_dhz / 10u, n.ctcss_dhz % 10u);
@@ -137,7 +142,7 @@ static bool key(const input_event_t *ev)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (press)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(3);
 		return true;
 	default:
 		return false;

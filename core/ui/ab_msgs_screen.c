@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // Messages on the radio: the text messages received (the radio's inbox) and those sent from Texte, newest first, four
-// rows at a time. Up / Down move (a received message is marked read when selected), * erases the selected one (held:
-// all), Back returns, P2 opens the apps
+// rows at a time; a message to one player whose delivery came back says "Remis" by its age. Up / Down move (a
+// received message is marked read when selected), * erases the selected one (held: all), Back returns, P2 the apps
 #include <stdio.h>
 #include <string.h>
+#include "ab_home_radio.h"
 #include "ab_msg.h"
 #include "hal_time.h"
 #include "ui_nav.h"
@@ -78,7 +79,7 @@ static uint32_t text_hash(const char *t)
 	return h;
 }
 
-static char card_of(const ui_msg_t *msg)
+char ab_msg_card_of(const ui_msg_t *msg)
 {
 	uint32_t hsh = text_hash(msg->text);
 	for (int i = 0; i < CARDS_MAX; i++)
@@ -143,7 +144,7 @@ static void draw(void)
 			else
 				snprintf(row->name, sizeof row->name, "%lu", (unsigned long)msg.src);
 			cpy(row->text, sizeof row->text, msg.text);
-			row->card = card_of(&msg);
+			row->card = ab_msg_card_of(&msg);
 			if (r == sel && msg.unread)
 				ui_svc_msg_read(e->i);
 		} else {
@@ -153,6 +154,10 @@ static void draw(void)
 			snprintf(row->text, sizeof row->text, "%s", s->text);
 		}
 		age(row->age, sizeof row->age, e->age_ms);
+		if (!e->in && ab_msg_sent((uint8_t)e->i)->delivered) {
+			// the simulator's "Remis": a message to one player, its delivery confirmed, shows no age
+			snprintf(row->age, sizeof row->age, "Remis");
+		}
 		if (r == sel)
 			m.sel = m.n;
 		m.n++;
@@ -160,9 +165,13 @@ static void draw(void)
 	ab_msgs_draw(&m);
 }
 
+static bool from_texte;
+
 static void enter(void)
 {
 	sel = 0;
+	from_texte = ab_msgs_from_texte;	// opened from Texte: Back goes to "Ecrire un message"
+	ab_msgs_from_texte = false;
 }
 
 static void erase_all(void)
@@ -191,19 +200,23 @@ static bool key(const input_event_t *ev)
 			erase_all();
 			sel = 0;
 			ui_toast("Tous les messages effacés");
-		} else if (ev->gesture == GESTURE_PRESS && list_n > 0) {
-			if (list[sel].in)
+		} else if (ev->gesture == GESTURE_PRESS) {
+			if (list_n > 0 && list[sel].in)
 				(void)ui_svc_msg_delete(list[sel].i);
-			else
+			else if (list_n > 0)
 				ab_msg_sent_delete((uint8_t)list[sel].i);
-			sel = 0;
+			sel = 0;			// an empty list says it too, as the simulator
 			ui_toast("Message effacé");
 		}
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(0);
 		return true;
+	case ACT_BACK:
+		if (ev->gesture == GESTURE_PRESS && from_texte)
+			ab_texte_select(AB_QUICK_N);	// the simulator's go('texte', 4); the return itself is the default
+		return false;
 	default:
 		return false;
 	}

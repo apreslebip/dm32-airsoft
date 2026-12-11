@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Position au commandement, La position part par and Identité as the simulator draws them (cmd(), cmdc(),
-// identite())
+// Position au commandement, La position part par, Identité and its Nom as the simulator draws them (cmd(), cmdc(),
+// identite(), nom() for nmFor 'me')
 #include <stdio.h>
 #include <string.h>
 #include "ab_cmd.h"
 #include "ab_field.h"
+#include "ab_nf.h"
 
 #define P(n)		AB_PX(n)
 
@@ -98,7 +99,7 @@ static void cmdc_card(int32_t y, char letter, const ab_cmdc_card_t *k, bool sel,
 	ab_text_fit(fbig, P(10), tb(fbig, y + P(23)), k->name, C(AB_TX), -P(1), P(203));
 	int32_t b = tb(f, y + P(72));
 	if (k->dmr) {
-		int32_t x = ab_text(f, P(11), b, "Groupe", AB_SUB, 0);
+		int32_t x = ab_text(f, P(11), b, k->priv ? "Privé" : "Public", AB_SUB, 0);
 		ab_text_fit(f, x, b, k->to, AB_TX, 0, P(209));
 	} else {
 		ab_text(f, P(11), b, "FM : pas de données", C(AB_TX), 0);
@@ -127,9 +128,18 @@ void ab_identite_draw(const ab_identite_t *m)
 	const ab_font_t *f = &ab_font_r14, *fbig = &ab_font_b40;
 	gfx_clear(AB_BG);
 	ab_title("IDENTITE");
-	// .card.idc: the radio as the others see it
-	ab_box(P(4), P(30), P(212), P(92.594), 3, 1, AB_GREEN, AB_SUR, true);
+	// .card.idc: the radio as the others see it, its frame neutral; the name selected (.idsel), green and a pixel
+	// wider outside (box-shadow 0 0 0 1px)
+	bool nsel = m->sel == AB_IDENT_NAME;
+	if (nsel)
+		ab_box(P(3), P(29), P(214), P(94.594), 4, 0, AB_GREEN, AB_GREEN, true);
+	ab_box(P(4), P(30), P(212), P(92.594), 3, 1, nsel ? AB_GREEN : AB_LN, AB_SUR, true);
 	ab_text(f, P(11), tb(f, P(34)), m->id, AB_SUB, 0);
+	// the role's tag against the right, as the Fiche's (.rtg: 40 wide at least, 17 high, --sub border)
+	const char *rt = ab_roles[m->role % AB_ROLES].tag;
+	int32_t tw = ab_text_width(f, rt, 0), w = tw + P(6) < P(40) ? P(40) : tw + P(6);
+	ab_box(P(209) - w, P(35), w, P(17), 2, 1, AB_SUB, AB_SUR, false);
+	ab_text(f, P(209) - w + ab_center(w - tw), tb(f, P(34)), rt, AB_SUB, 0);
 	ab_text_fit(fbig, P(10), tb(fbig, P(47.797)), m->name, AB_TX, -P(1), P(203));
 	ab_text(f, P(11), tb(f, P(97.797)), ab_roles[m->role % AB_ROLES].name, AB_GREEN, 0);
 	// .rgrid: 4 x 2 tiles 50 x 46, 4 apart; the one selected filled green, the one kept outlined green
@@ -142,7 +152,31 @@ void ab_identite_draw(const ab_identite_t *m)
 		const char *t = ab_roles[i].tag;
 		ab_text(f, x + ab_center(P(50) - ab_text_width(f, t, 0)), tb(f, y + P(13.594)), t, tc, 0);
 	}
-	hint(P(239.797), "Le rôle part avec la position, jusqu'à ATAK.");
+	hint(P(239.797), nsel ? "Le nom que les autres voient." : "Le rôle part avec la position, jusqu'à ATAK.");
 	ab_bar_item_t it[2] = { { "◎", "Rôle", 0, false }, { "⌂", "Retour", 0, true } };
+	if (nsel)
+		it[0] = (ab_bar_item_t){ "OK", "Modifier", 0, false };
 	ab_bar(it, 2);
+}
+
+void ab_idnom_draw(const char *name)
+{
+	const ab_font_t *fbig = &ab_font_b40;
+	gfx_clear(AB_BG);
+	ab_title("NOM");
+	// .card.idc.idsel: 56 high, green, a pixel wider outside; .big.nmf a 42 px line from 37, the cursor 3 px after the
+	// name (3 x 36, green); a name too wide shows its end
+	ab_box(P(3), P(29), P(214), P(58), 4, 0, AB_GREEN, AB_GREEN, true);
+	ab_box(P(4), P(30), P(212), P(56), 3, 1, AB_GREEN, AB_SUR, true);
+	const char *s = name;
+	while (*s && ab_text_width(fbig, s, -P(1)) > P(190)) {
+		s++;
+		while (((uint8_t)*s & 0xC0u) == 0x80u)	// a whole character at a time (UTF-8)
+			s++;
+	}
+	int32_t x = ab_text(fbig, P(10), ab_baseline(fbig, P(37), P(42)), s, AB_TX, -P(1));
+	ab_fill(x + P(3), P(40), P(3), P(36), AB_GREEN);
+	ab_keypad(P(92), true);
+	ab_bar_item_t it[1] = { { "⌂", "Annuler", 0, true } };
+	ab_bar(it, 1);
 }

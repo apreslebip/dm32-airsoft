@@ -270,13 +270,13 @@ void ab_nom_draw(const char *list, const char *name)
 	ab_bar(it, 1);
 }
 
-void ab_aqui_draw(const ab_pk_rows_t *m, const char *current)
+void ab_aqui_draw(const ab_pk_rows_t *m, const char *current, bool dflt)
 {
 	gfx_clear(AB_BG);
 	ab_title("A QUI");
 	char s[48];
 	snprintf(s, sizeof s, "Actuel : %s", current);
-	ab_sub(P(24), s, 0, "");
+	ab_sub(P(24), s, 0, dflt ? "par défaut" : "");
 	// the rows one height, 46 px, stacked from the top (never stretched); the last without its rule
 	for (int i = 0; i < m->n; i++)
 		row_draw(&m->r[i], P(46) + P(46) * i, P(46), i == m->sel, AB_CTX_A, i == m->n - 1);

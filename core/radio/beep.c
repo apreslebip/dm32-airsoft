@@ -43,6 +43,9 @@ static const beep_seg_t p_system_back[] = { { 1000, 60 }, { 0, 60 }, { 1400, 60 
 static const beep_seg_t p_call_alert[] = { { 1400, 40 }, { 1100, 40 }, { 1400, 40 }, { 1100, 40 }, { 1400, 40 },
 					   { 1100, 40 }, { 0, 200 }, { 1400, 40 }, { 1100, 40 }, { 1400, 40 },
 					   { 1100, 40 }, { 1400, 40 }, { 1100, 40 } };
+// Short ticks a UI asks for, told apart by pitch and count: one high, two low
+static const beep_seg_t p_tick_high[] = { { 1800, 35 } };
+static const beep_seg_t p_tick_low_twice[] = { { 900, 40 }, { 0, 80 }, { 900, 40 } };
 // The speaker test (tests/hil/test_speaker.py): silence with the route up (a pop or a click there is the route's, not
 // the sweep's), the sweep, a short tail
 static const beep_seg_t p_sweep[] = { { 0, 400 }, { BEEP_HZ_SWEEP, 4000 }, { 0, 200 } };
@@ -67,6 +70,8 @@ static const struct {
 	[BEEP_SWEEP] = PAT(p_sweep),
 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
+	[BEEP_TICK_HIGH] = PAT(p_tick_high),
+	[BEEP_TICK_LOW_TWICE] = PAT(p_tick_low_twice),
 };
 
 // One period of a sine, Q15

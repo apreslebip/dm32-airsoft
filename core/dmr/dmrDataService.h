@@ -339,6 +339,13 @@ void dmrDataBuildEmergencyAlarm(uint32_t dst, uint32_t src, bool group, uint8_t 
 // zoneShareSvc.c has it
 void dmrDataServiceZoneShareRx(uint32_t src, bool group, const uint8_t *payload, int length);
 
+#if CONFIG_AB_POSITION
+// The position to the command post (CONFIG_AB_POSITION): another radio's Cursor on Target event, a UDP datagram to
+// DMR_UDP_PORT_COT for us or a group we listen to, not left to the PC. The UI's team list has it (its role)
+#define DMR_UDP_PORT_COT	17400
+void dmrDataServiceCotRx(uint32_t src, const uint8_t *payload, int length);
+#endif
+
 // Control station passthrough (CONFIG_DMR_CONTROL_STATION, docs/spec/usb-network.md 5): while on, IP based packets
 // (SAP 4, SAP 3) to us or our groups are left to the PC on the USB network link: no TMS ACK, no inbox entry, no ARS
 // or LRRP handling; our own ARS registration and LRRP reports stop. The link layer stays here (ETSI responses to

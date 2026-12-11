@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Scenes of the field screens (Scope, Copy, Partage, Envoi, Radio FM, Nouvelle fréq.) for
+// Scenes of the field screens (Scope, Copy, Partage, Envoi, Nouvelle fréq.) for
 // tools/apreslebip_check.py (see ab_scene_base.c)
 #include <string.h>
 #include "ab_copy.h"
-#include "ab_fm.h"
 #include "ab_nf.h"
 #include "ab_partage.h"
 #include "ab_scope.h"
@@ -77,20 +76,7 @@ void abs_partage2_both(void)
 // SIM partage3 {"v": "partage3", "pQuoi": "Harmattan", "pQui": "canal A"}
 void abs_partage3(void) { ab_partage3_draw("Harmattan", "canal A", "PTT"); }
 // SIM partage_envoi {"v": "envoi", "pQuoi": "Harmattan", "pQui": "canal A", "enS": "T-750"}
-void abs_partage_envoi(void) { ab_envoi_draw("Harmattan", "canal A", 500, "2 / 3"); }
-
-// SIM fm3 {"v": "fm", "fm": 3}
-void abs_fm3(void)
-{
-	ab_fm_t m;
-	memset(&m, 0, sizeof m);
-	set(m.sub_l, "ROCK · stéréo");
-	set(m.sub_r, "4 / 8");
-	set(m.freq, "98.5");
-	set(m.prev, "94.1");
-	set(m.next, "101.1");
-	ab_fm_draw(&m);
-}
+void abs_partage_envoi(void) { ab_envoi_draw("Harmattan", "canal A", "", 500, "2 / 3"); }
 
 static void nf(uint8_t step, const char *d, const char *name, const char *ct, uint8_t sel)
 {

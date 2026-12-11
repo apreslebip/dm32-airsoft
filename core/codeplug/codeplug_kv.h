@@ -42,7 +42,7 @@
 // A UI's own lists (CONFIG_AB_UI, core/ui/ab_store.h), entry n at base + n in the list's order
 #define CODEPLUG_KEY_UI_NOTE	0x0B00u		// noted frequencies, newest first (0x0B00-0x0BFF)
 #define CODEPLUG_KEY_UI_QUICK	0x0C00u		// quick text messages (0x0C00-0x0CFF)
-#define CODEPLUG_KEY_UI_STATION	0x0D00u		// FM broadcast stations (0x0D00-0x0DFF)
+#define CODEPLUG_KEY_UI_STATION	0x0D00u		// reserved: an earlier UI's FM broadcast stations (0x0D00-0x0DFF)
 
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes

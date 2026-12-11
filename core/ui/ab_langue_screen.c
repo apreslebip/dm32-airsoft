@@ -44,7 +44,7 @@ static void choose(void)
 {
 	uint8_t i = find(codes[m.sel]);
 	if (i >= lang_count() || !lang_built(i)) {
-		ui_toast("Pas encore sur la radio");
+		ui_toast(m.sel == 0 ? "Français absent de cette version" : "English absent de cette version");
 		return;
 	}
 	if (!ui_svc_setting_set(UI_SET_LANGUAGE, lang_value(i))) {
@@ -74,7 +74,7 @@ static bool key(const input_event_t *ev)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(7);
 		return true;
 	default:
 		return false;

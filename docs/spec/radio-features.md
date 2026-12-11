@@ -43,7 +43,7 @@ quick changes therefore never reads back a value from before its own last change
 | `vox` | off | off, on channels whose codeplug entry allows it, on every FM channel (CONFIG_VOX) |
 | `vox_level` | 5 | sensitivity 1 (loud voice needed) to 10 |
 | `vox_tail_ms` | 1500 | stays keyed this long after the voice stops |
-| `rx_save` | 0 (off) | receiver battery saving: sleep 200, 400 or 800 ms per 125 ms awake (1-3; 125 ms gives three squelch readings, so a wake hears a DMR portable's carrier, on one slot of two) |
+| `rx_save` | 0 (off) | receiver battery saving: sleep 100, 200 or 300 ms per 125 ms awake (1-3; 125 ms gives three squelch readings, so a wake hears a DMR portable's carrier, on one slot of two) |
 | `rx_save_idle_s` | 10 | battery saving starts after this long without activity |
 | `battery_off_s` | 0 (never) | switch off after this long with the battery critical |
 | `backlight_dim_s`, `backlight_off_s` | 30, 120 | for the UI's backlight policy (`radio_backlight_pct`, 5.3) |
@@ -137,6 +137,7 @@ VFO during the watch copies into a VFO the other channel isn't on: the one last 
 | The wait after a signal | The receiver stays on that channel for the reply, and after each dwell there looks at the other channel for one dwell (squelch shut). A signal found there sets its bit in the view's `dual_busy` (the pane shows Busy) and is not played or held: the receiver goes back and the wait goes on. A look starts only if a look and a dwell back fit in what is left of the wait. When the wait ends the watch alternates again, so a busy channel is held then. A look that hears nothing clears the bit, as does the watch's own hop to that channel and a stop. A hold (a signal, the DMR reply window) has no looks |
 | DMR reply window | Holds the selected channel while it runs (PTT talks there). On the other channel it doesn't |
 | PTT | Tunes the selected channel first if the receiver is on the other, and transmits there. The watch goes on: after the transmission (DMR: after its tail) the selected channel waits (`dual_delay_ms`, with looks at the other), and a reply holds it |
+| DMR data (text, positions, zone shares) | Goes on the selected channel, as PTT: the data service's listen before talk (`channelClear`) tunes the selected channel first if the receiver is on the other, and looks at it there on a later poll |
 | Monitor down | Tunes the selected channel first if the receiver is on the other, then acts as without the watch (FM: squelch open; DMR: digital monitor on the release). The watch pauses there while the key is held |
 | Power, squelch, Clear changes, a talk target or hear all (`RREQ_POWER`, `_SQUELCH`, `_CLEAR_TEMP`, `_DMR_TARGET`, `_DMR_CONTACT`, `_DMR_CALL_BACK`, `_DMR_TARGET_CLEAR`, `_DMR_HEAR_ALL`) | Tunes the selected channel first if the receiver is on the other, then applies the change there. The watch goes on |
 | Each hop | The channel the receiver leaves keeps its changes for now (power, squelch, bandwidth, mode, color code, timeslot, tones, the manual talk target, hear all; `dual_keep[]`), and the channel it tunes gets its own back. A pair with a new channel drops that channel's; a stop drops both |
@@ -211,6 +212,26 @@ monitor held, during a scan or dual watch, or an APRS job.
 Hardware: no frequency counter is in `hal_radio.h`, so finding a nearby transmitter is a level sweep over the windows
 it may use, the strongest step that stands out. The CTCSS tone comes from the receiver's own detector (`tone_ok`),
 one tone at a time, since `hal_radio.h` reports only whether the tone set matches.
+
+### 2.4 Scans beside the selected channel
+
+`radio_req_scan_src` starts a scan that runs beside the selected channel instead of moving it (`scan_src_t`):
+
+| Command | Sweeps |
+|---|---|
+| `RSCAN_ZONE`, arg zone + 1 | that zone (arg 0: the current zone, the plain zone scan above) |
+| `RSCAN_ALL` | every zone in turn, from the current one; a zone's nuisance deletes end when the sweep leaves it |
+| `RSCAN_BAND`, arg step (0: the VFO step) | every board band, the gaps between them jumped, on a plain FM channel (the selected channel's width, power and RX-only flag, no tones, no name) |
+
+The receiver visits the stops as in any scan (the view shows the stop: its zone, position and channel), with the
+same listen, probe, hold, resume and nuisance delete, but never stops on the selected channel or on its frequency
+(a band stop within half a step of it), has no priority revisits, and a signal holds it in the "stop" resume mode as
+in "carrier". Started from the VFO, the band scan is the VFO's own; the others are refused there.
+
+When it ends (a stop, a cancel, a channel change, a codeplug reload, a detour, which starts it again from the
+selected channel on its return) the radio is back on the selected channel, its zone first, and that is what the
+settings store saves meanwhile. PTT talks on the selected channel too, unless the UI armed the scan's signal
+(`RSCAN_TAKE` 1): PTT on a hold or resume then ends the scan on the stop and talks there.
 
 ## 3. FM transmit extras
 
@@ -557,6 +578,8 @@ free.
 | message | 1000, 1300, 1700 Hz rising, 60-90 ms each | a text message arrived: the UI asks for it (`radio_req_beep(BEEP_MESSAGE)`) when Settings > Sound > Message tone is on |
 | system back | 1000 Hz, 1400 Hz, 60 ms each | a trunked system found again from its fallback channel ([dmr-trunking.md](dmr-trunking.md) 12.5) |
 | call alert | 1400 / 1100 Hz trill, 40 ms steps, twice with 200 ms between (680 ms) | DMR: a call alert received: the UI asks for the ring (`radio_req_beep(BEEP_CALL_ALERT)`) with the banner; also every 2 s while a Tier III individual call rings this radio ([dmr-trunking.md](dmr-trunking.md)). No setting of its own: only Tone volume 0 (or a volume of 0, where beeps follow the volume) silences the ring, so a setting meant for messages never hides a page |
+| tick high | 1800 Hz 35 ms | a UI's own sound at its asking (`UI_BEEP_TICK_HIGH`): a build with its own screens plays it as a transmission starts on its first channel, when that channel's start sound is on |
+| tick low twice | 900 Hz 40 ms twice, 80 ms between | the same (`UI_BEEP_TICK_LOW_TWICE`), on its second channel |
 | sweep | 400 ms silence, then 150 Hz to 3.8 kHz over 4 s, phase continuous | the speaker test, from the debug link only (op 22, which can delay it); `test_speaker_sweep` measures the speaker's response and whether the audio path plays it whole |
 
 The four tones with a settings area key (`radio_tone_rows` in `core/radio/radio_keys.h`,
@@ -865,7 +888,7 @@ last transmission began, so an unattended one can be placed afterwards (debuglin
 ### 5.4 Receiver battery save (CONFIG_BATTERY_SAVE, `rx_save` off by default)
 
 On an idle FM channel after `rx_save_idle_s` without activity (keys, requests, receptions, PTT), the receiver sleeps
-200 / 400 / 800 ms and listens 100 ms (`rx_sleeping` in the view). Any signal in the listen window keeps it awake;
+100 / 200 / 300 ms and listens 125 ms (`rx_sleeping` in the view). Any signal in the listen window keeps it awake;
 anything else (a key, a request, MONITOR, scan, VOX, DMR channel, hotspot, a channel with the codeplug "no eco" flag,
 APRS receive listening on the APRS frequency, `aprs.md` 5.3) stops it. The board's `rx_sleep` hook turns the receiver off and back on. A board that sets `rx_sleep_dmr` also lets a
 trunked system's power save use it on a DMR channel (`dmr-trunking.md` 7.13). On air

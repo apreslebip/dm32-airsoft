@@ -10,10 +10,12 @@ typedef struct {
 	char role[8];			// "MED", in the tag ("" none heard)
 	char name[AB_TEXT_MAX];
 	bool has_pos;
+	bool old;			// the position is old: dimmed
 	char dist[12];			// "120 m"
 	char dir[4];			// "NE": N NE E SE S SO O NO
 	char cards[3];			// the cards they are heard on: "A", "AB", ""
 	char age[12];			// "20 s" since their position
+	char msg[AB_TEXT_MAX * 2];	// Fiche: the last message received from them ("" none), under the position
 } ab_mate_row_t;
 
 typedef struct {

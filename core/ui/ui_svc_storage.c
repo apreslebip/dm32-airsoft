@@ -27,6 +27,9 @@
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
 #include "hal_time.h"
 #include "config.h"
+#if CONFIG_AB_UI
+#include "ab_hooks.h"
+#endif
 #if CONFIG_HOSTLINK
 #include "hostlink/hostlink.h"
 #endif
@@ -1587,6 +1590,9 @@ static void key_apply(void)
 	uint8_t n = board.keymap_len > INPUT_KEYS_MAX ? INPUT_KEYS_MAX : board.keymap_len;
 	keyassign_build(board.keymap, n, board.side_keys, board.side_key_count, key_slots, map);
 	keyassign_build_home(map, n, board.home_keys, board.home_key_count, board.side_key_count, key_slots);
+#if CONFIG_AB_UI
+	ab_keys_map(map, n);	// SK1 and SK2 as Touches set them, whatever the slots say
+#endif
 	input_set_keymap(map);
 }
 
@@ -1644,6 +1650,15 @@ static int32_t key_get(uint8_t id)
 		return KEYFN_DEFAULT;
 	}
 	return fn;
+}
+
+void ui_svc_keys_apply(void)
+{
+	if (!key_loaded) {
+		key_load();
+	} else {
+		key_apply();
+	}
 }
 
 uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home)

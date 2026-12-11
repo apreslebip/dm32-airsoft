@@ -170,4 +170,24 @@ void ui_svc_poll(void)
 	contact_name(d.id, false, ev.name, sizeof ev.name);
 	ui_notify(&ev);
 }
+
+#if CONFIG_AB_UI
+#include "ab_msg.h"
+
+// FieldDM's Texte (ab_msg.h): the last text message's result, read without taking the event from ui_svc_poll
+uint8_t ab_sms_result(uint32_t *serial)
+{
+	dmrDataEvent_t e = dmr_data_last_event();
+	*serial = e.serial;
+	switch (e.kind) {
+	case DMR_DATA_EV_SMS_SENT:
+		return sms_send_confirmed() ? AB_SMS_DELIVERED : AB_SMS_SENT;
+	case DMR_DATA_EV_SMS_FAILED:
+	case DMR_DATA_EV_SMS_BLOCKED:
+		return AB_SMS_FAILED;
+	default:
+		return AB_SMS_NONE;
+	}
+}
+#endif
 #endif

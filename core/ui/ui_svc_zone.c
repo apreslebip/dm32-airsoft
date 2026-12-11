@@ -72,9 +72,33 @@ uint8_t ui_svc_zone_send(uint16_t zone, uint16_t pos, bool one, uint32_t dst, bo
 	return included;
 }
 
+// The texts of a quick-messages share (zone-share.md 4.3): one record, the same id each time for the same name
+uint8_t ui_svc_text_send(const char *name, const char *const *texts, uint8_t n, uint32_t dst, bool group)
+{
+	uint32_t id = 2166136261u;	// FNV-1a of the name
+	for (const char *p = name; p != NULL && *p; p++)
+		id = (id ^ (uint8_t)*p) * 16777619u;
+	id |= 1u;	// not 0
+	uint8_t *record = pvPortMalloc(ZS_RECORD_MAX);
+	if (record == NULL)
+		return 0;
+	int len = zsWriteTexts(record, ZS_RECORD_MAX, id, name, texts, n);
+	bool ok = len > 0 && zone_share_send(dst, group, record, len);
+	vPortFree(record);
+	if (!ok)
+		return 0;
+	sent_group = group;
+	return n;
+}
+
 bool ui_svc_zone_send_cancel(void)
 {
 	return zone_share_send_cancel();
+}
+
+bool ui_svc_zone_send_busy(void)
+{
+	return zone_share_send_state() == ZS_SEND_SENDING;
 }
 
 // The offer's record, checked again here (it was checked when it came in; this is the copy the import reads)
@@ -104,6 +128,7 @@ bool ui_svc_zone_offer(ui_zone_offer_t *out)
 	out->serial = o.serial;
 	out->src = o.src;
 	out->channels = rec.channels;
+	out->texts = rec.texts;
 	for (int i = 0; i < rec.channels; i++)
 		if (zsChannelAt(&rec, i, &ch) && zone_import_in_band(&ch)) {
 			out->in_band++;
@@ -135,6 +160,37 @@ bool ui_svc_zone_offer_channel(uint32_t serial, uint16_t i, ui_zone_offer_ch_t *
 	out->in_band = zone_import_in_band(&ch);
 	out->unavailable = zone_import_unavailable(&rec, i);
 	return true;
+}
+
+bool ui_svc_zone_offer_text(uint32_t serial, uint8_t i, char out[33])
+{
+	zone_share_offer_t o;
+	if (!offer_record(serial, &o, &rec))
+		return false;
+	return zsTextAt(&rec, i, out);
+}
+
+bool ui_svc_zone_offer_replaces(uint32_t serial, char out[17])
+{
+	zone_share_offer_t o;
+	if (!offer_record(serial, &o, &rec) || (rec.flags & (ZS_FLAG_CHANNEL | ZS_FLAG_TEXTS)))
+		return false;
+	static settings_zs_import_t seen[SETTINGS_ZS_IMPORTS];	// static: not on the UI task's stack
+	uint32_t key = zone_import_key(o.src, rec.zoneId);
+	settings_t *s = settings_begin();	// read only: the list is copied, nothing saved
+	memcpy(seen, s->zs_import, sizeof seen);
+	settings_end(hal_millis());
+	for (int i = 0; i < SETTINGS_ZS_IMPORTS; i++) {
+		if (seen[i].key != key)
+			continue;
+		char name[CODEPLUG_NAME_LEN + 1];
+		memset(out, 0, 17);
+		memcpy(out, seen[i].zone, sizeof seen[i].zone);
+		for (uint16_t z = 0; z < codeplug_zone_count(); z++)
+			if (codeplug_zone_name(z, name) && strcmp(name, out) == 0)
+				return true;
+	}
+	return false;
 }
 
 void ui_svc_zone_offer_reject(uint32_t serial)
@@ -244,8 +300,12 @@ bool ui_svc_zone_event(uint8_t kind, uint32_t id, ui_event_t *ev)
 	if (kind != DMR_DATA_EV_ZONE_OFFER || !ui_svc_zone_offer(&o))
 		return false;
 	ev->kind = UI_EV_ZONE_OFFER;
-	ev->index = o.channel;
+	ev->index = o.texts ? 2u : o.channel;	// 2: short texts, which Après le bip's screen takes
 	strcpy(ev->name, o.from);
+	if (o.texts) {
+		memcpy(ev->text, o.name, sizeof o.name - 1);
+		return true;
+	}
 	// "Zone Club, 24 channels" / "Channel Repeater 1", in the user's language (bounded: a translation is longer)
 	char name[sizeof o.name];
 	memcpy(name, o.name, sizeof name - 1);	// as sent: 16 characters, perhaps without the terminator

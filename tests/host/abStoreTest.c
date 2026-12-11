@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Après le bip
 // Après le bip's store (core/ui/ab_store.c) in RAM, through its records as the radio keeps them: notes newest first,
 // a frequency noted again moved first, the oldest dropped when full, delete; the quick messages' defaults and changes;
-// the stations in order and once; the prefs; a write held back retried; records taken back at the next start
+// the prefs; a write held back retried; records taken back at the next start
 #include <stdio.h>
 #include <string.h>
 #include "ab_store.h"
@@ -115,21 +115,6 @@ static void test_quick(void)
 	CHECK(strcmp(ab_quick_get(2), "RAS") == 0);
 }
 
-static void test_stations(void)
-{
-	CHECK(ab_station_add(98200000u) && ab_station_add(87600000u) && ab_station_add(105500000u));
-	CHECK(ab_station_add(98200000u));	// kept once
-	CHECK(ab_station_count() == 3 && ab_station_get(0) == 87600000u && ab_station_get(1) == 98200000u &&
-	      ab_station_get(2) == 105500000u && ab_station_get(3) == 0);
-	for (uint32_t k = 0; ab_station_count() < AB_STATIONS_MAX; k++)
-		CHECK(ab_station_add(88000000u + k * 1000000u));
-	CHECK(!ab_station_add(107900000u));
-	for (uint8_t i = 1; i < ab_station_count(); i++)
-		CHECK(ab_station_get(i - 1) < ab_station_get(i));
-	ab_station_delete(0);
-	CHECK(ab_station_count() == AB_STATIONS_MAX - 1 && ab_station_get(0) == 88000000u);
-}
-
 static void test_prefs(void)
 {
 	CHECK(ab_pref_get(AB_PREF_THEME) == 0 && ab_pref_get(AB_PREF_COUNT) == 0);
@@ -165,11 +150,10 @@ static void test_records(void)
 	CHECK(ab_store_record(AB_LIST_NOTE, AB_NOTES_MAX - 1, rec) == 0);
 	CHECK(ab_store_record(AB_LIST_QUICK, 0, rec) == 0);	// a default: no record
 	CHECK(ab_store_record(AB_LIST_QUICK, 1, rec) == 11 && memcmp(rec, "CONTACT EST", 11) == 0);
-	CHECK(ab_store_record(AB_LIST_STATION, 0, rec) == 4);
-	CHECK(ab_store_size(AB_LIST_NOTE) == AB_NOTES_MAX && ab_store_size(AB_LIST_STATION) == AB_STATIONS_MAX);
+	CHECK(ab_store_size(AB_LIST_NOTE) == AB_NOTES_MAX && ab_store_size(AB_LIST_QUICK) == AB_QUICK_MAX);
 
 	// a restart: everything comes back from the records; the notes' age is unknown
-	uint8_t nn = ab_note_count(), ns = ab_station_count();
+	uint8_t nn = ab_note_count();
 	loading_done = false;
 	ab_store_reload();
 	CHECK(loading_done);
@@ -178,7 +162,6 @@ static void test_records(void)
 	      strcmp(n.name, "SIERRA") == 0 && n.when_s == AB_NOTE_EARLIER);
 	CHECK(note_hz(1) == 446100000u);
 	CHECK(strcmp(ab_quick_get(1), "CONTACT EST") == 0 && strcmp(ab_quick_get(0), "EN POSITION") == 0);
-	CHECK(ab_station_count() == ns && ab_station_get(0) == 88000000u);
 	CHECK(ab_pref_get(AB_PREF_SK1) == 3);
 
 	// records with holes, out of order, or that can't be taken: the lists close up and keep their order
@@ -186,15 +169,10 @@ static void test_records(void)
 	kept_n[AB_LIST_NOTE][3] = 6;
 	memcpy(kept[AB_LIST_NOTE][3], "\x10\x27\x00\x00\x00\x00", 6);	// 10000 Hz, short record: no name
 	kept_n[AB_LIST_NOTE][5] = 4;	// too short: left
-	kept_n[AB_LIST_STATION][2] = 4;
-	memcpy(kept[AB_LIST_STATION][2], "\xc0\x69\xda\x05", 4);	// 98200000
-	kept_n[AB_LIST_STATION][6] = 4;
-	memcpy(kept[AB_LIST_STATION][6], "\x80\xab\x38\x05", 4);	// 87600000
 	kept_n[AB_LIST_QUICK][0] = 2;
 	memcpy(kept[AB_LIST_QUICK][0], "A\0", 2);	// a 0 inside: left, the default stays
 	ab_store_reload();
 	CHECK(ab_note_count() == 1 && note_hz(0) == 10000u && ab_note_get(0, &n) && n.name[0] == 0);
-	CHECK(ab_station_count() == 2 && ab_station_get(0) == 87600000u && ab_station_get(1) == 98200000u);
 	CHECK(strcmp(ab_quick_get(0), "EN POSITION") == 0);
 }
 
@@ -202,7 +180,6 @@ int main(void)
 {
 	test_notes();
 	test_quick();
-	test_stations();
 	test_prefs();
 	test_retry();
 	test_records();

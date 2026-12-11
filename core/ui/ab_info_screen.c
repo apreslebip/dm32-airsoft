@@ -23,7 +23,7 @@ static bool key(const input_event_t *ev)
 {
 	if (ev->action == ACT_NAV_RIGHT) {
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(7);
 		return true;
 	}
 	return false;

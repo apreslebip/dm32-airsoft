@@ -4495,6 +4495,7 @@ bool radio_dtmf_ready(void) { return sm.view.dtmf_ready; }
 radio_state_t radio_get_state(void) { return (radio_state_t)sm.view.state; }
 input_inject_t input_inject_ptt(bool down, uint32_t max_ms) { (void)down; (void)max_ms; return INPUT_INJ_OK; }
 void radio_req_scan(uint8_t cmd) { req(RREQ_SCAN, cmd); }
+void radio_req_scan_src(uint8_t cmd, uint32_t arg) { radio_req_t r = { RREQ_SCAN, cmd, arg }; radio_sm_request(&sm, &r, now); }
 void radio_req_vfo_step_size(uint32_t hz) { req(RREQ_VFO_STEP_SIZE, (int32_t)hz); }
 void radio_req_dual(const radio_dual_ref_t ref[2], uint8_t sel)
 {
@@ -6853,7 +6854,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(456);	// the settings records (page 1: 192 + 4 bytes, page 0: 256 + 4, rounded up as the sizes are) go in, the native erase fails
+	sim_flash_cut_after(460);	// the settings records (page 1: 196 + 4 bytes, page 0: 256 + 4, rounded up as the sizes are) go in, the native erase fails
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);

@@ -54,7 +54,7 @@ TONES = [
 TONE_TEXT = "".join(chr(c) for c in range(0x21, 0x7F))
 
 # ASCII, then what French and the UI's signs need
-CHARS = [chr(c) for c in range(0x20, 0x7F)] + list("àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ·…←↑→↓▲▼✓✕◎⌂°±«»’–—")
+CHARS = [chr(c) for c in range(0x20, 0x7F)] + list("àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ·…←↑→↓▲▼✓✕◎⌂°±«»’–—≡")
 
 
 def png_read(path):

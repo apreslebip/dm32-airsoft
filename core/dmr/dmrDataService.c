@@ -2483,6 +2483,13 @@ static void handlePacket(const dmrDataPacket_t *packet)
 		dmrDataServiceZoneShareRx(packet->src, packet->group, udp.payload, udp.length);
 	}
 #endif
+#if CONFIG_AB_POSITION
+	// Another radio's position to the command post: its role, for the team list
+	if (!toPc && isUDP && (udp.dstPort == DMR_UDP_PORT_COT) && (packet->src != channel.ownId))
+	{
+		dmrDataServiceCotRx(packet->src, udp.payload, udp.length);
+	}
+#endif
 
 	// The presence server's answer to our registration, or its request for one
 	if (CONFIG_DMR_ARS && !toPc && isUDP && (udp.appPort == DMR_UDP_PORT_ARS) && !packet->group && (packet->src == ars.server) && (ars.server != 0))

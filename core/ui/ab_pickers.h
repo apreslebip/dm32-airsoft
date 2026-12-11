@@ -37,4 +37,4 @@ void ab_scanlist_draw(const ab_pk_rows_t *m);
 // Nom du canal: the name typed in card A's look and its cursor, the keypad's letters (list: not shown)
 void ab_nom_draw(const char *list, const char *name);
 // A qui: "Actuel : ...", then the talkgroups and stations
-void ab_aqui_draw(const ab_pk_rows_t *m, const char *current);
+void ab_aqui_draw(const ab_pk_rows_t *m, const char *current, bool dflt);

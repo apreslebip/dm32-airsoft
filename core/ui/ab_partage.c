@@ -92,7 +92,7 @@ void ab_partage3_draw(const char *quoi, const char *qui, const char *key)
 	ab_bar(it, 2);
 }
 
-void ab_envoi_draw(const char *quoi, const char *qui, int permille, const char *hint)
+void ab_envoi_draw(const char *quoi, const char *qui, const char *count, int permille, const char *hint)
 {
 	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b16;
 	gfx_clear(AB_BG);
@@ -106,13 +106,53 @@ void ab_envoi_draw(const char *quoi, const char *qui, int permille, const char *
 	int32_t base = ab_baseline(f, band + P(2), LH14);
 	ab_text_fit(f, P(10), base, t, white, 0, P(180));
 	ab_text(f, P(210) - ab_text_width(f, "1 s", 0), base, "1 s", white, 0);
-	// .card.tx: red frame, bottom corners round; the name at the top, the line at the bottom, the bar between
+	// .card.tx: red frame, bottom corners round, a column spread between its padding (space-between): the name (19.2),
+	// the count (.hint.c: 6 px of padding, 17.5 px line when it has text), the bar (8 px, 12 px margins), the step line (23.5)
 	int32_t cy = band + bh, ch = P(286) - cy;
 	ab_box_c(P(4), cy, P(212), ch, 3, 1, AB_RED, AB_SUR, true, AB_BL | AB_BR);
 	int32_t it = cy + P(5), ib = cy + ch - P(7);
 	abf_rich(fb, P(11), it, ABF_LH16, qui, AB_TX, true, P(4));
-	int32_t free = ib - it - ABF_LH16 - P(32) - P(23.5);
-	abf_prog(P(11), it + ABF_LH16 + free / 2 + P(12), P(198), permille, AB_RED);
+	int32_t hc = P(6) + (count[0] ? ABF_LH_HINT : 0);
+	int32_t free = ib - it - ABF_LH16 - hc - P(32) - P(23.5);
+	int32_t gap = free / 3, y = it + ABF_LH16 + gap;
+	if (count[0])
+		ab_text(f, ab_center(P(220) - ab_text_width(f, count, 0)), ab_baseline(f, y + P(3), ABF_LH_HINT), count, AB_SUB, 0);
+	y += hc + gap;
+	abf_prog(P(11), y + P(12), P(198), permille, AB_RED);
 	ab_text(f, P(16), ab_baseline(f, ib - P(23.5) + P(3), ABF_LH_HINT), hint, AB_SUB, 0);
 	back_bar("Arrêter");
+}
+
+// The UX figure: .box (margin 6px 4px 0, 1 px --ln, padding 5px 7px) from the title to the hint, its lines centered in
+// it: the name (.mid, 16 px bold), then 14 px lines; .hint under it (padding 3px 5px, line-height 1.25), then the bar
+void ab_recu_draw(const ab_recu_t *m)
+{
+	const ab_font_t *f = &ab_font_r14, *fb = &ab_font_b16;
+	gfx_clear(AB_BG);
+	ab_title("RECU PAR RADIO");
+	int32_t by = P(24), bh = P(221);
+	ab_box(P(4), by, P(212), bh, 3, 1, AB_LN, AB_SUR, true);
+	int lines = 1 + m->rows + (m->more[0] ? 1 : 0);
+	int32_t top = by + P(6) + ab_center(bh - P(12) - ABF_LH16 - lines * LH14);
+	ab_text_fit(fb, P(12), ab_baseline(fb, top, ABF_LH16), m->name, AB_TX, 0, P(208));
+	int32_t y = top + ABF_LH16;
+	ab_text_fit(f, P(12), ab_baseline(f, y, LH14), m->count, AB_TX, 0, P(208));
+	for (int i = 0; i < m->rows && i < 2; i++) {
+		y += LH14;
+		int32_t base = ab_baseline(f, y, LH14);
+		if (m->hz[i] == 0) {
+			ab_text_fit(f, P(12), base, m->row[i], AB_TX, 0, P(208));
+			continue;
+		}
+		char main[12], sub[4], t[AB_TEXT_MAX + 2];
+		abf_fq(m->hz[i], main, sub);
+		snprintf(t, sizeof t, "%s ", m->row[i]);
+		int32_t x = ab_text_fit(f, P(12), base, t, AB_TX, 0, P(208) - abf_freq_w(f, main, sub));
+		abf_freq(f, x, base, main, sub, AB_TX);
+	}
+	if (m->more[0])
+		ab_text_fit(f, P(12), ab_baseline(f, y + LH14, LH14), m->more, AB_TX, 0, P(208));
+	abf_wrap(f, P(5), by + bh + P(3), P(210), ABF_LH_HINT, m->hint, AB_SUB, true);
+	ab_bar_item_t it[2] = { { "P1", "Ajouter", 0, false }, { "⌂", "Ignorer", 0, true } };
+	ab_bar(it, 2);
 }

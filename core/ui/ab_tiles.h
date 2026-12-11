@@ -14,6 +14,8 @@ typedef struct {
 	char label[12];		// "Puiss."
 	char value[AB_TEXT_MAX];	// "Moyenne"
 	char vsub[4];		// a frequency's last digits ("00"): the value is then a frequency, smaller
+	bool edit;		// the frequency being typed in the tile: value holds the digits typed (up to 6), drawn
+				// as the simulator's tpl(): "446.0__" and the small "00", the blanks in blue
 } ab_tile_t;
 
 typedef struct {
@@ -24,6 +26,7 @@ typedef struct {
 	uint8_t n, sel;
 	ab_tile_t t[AB_TILES_MAX];
 	char hint[48];			// "Puissance d'emission"
+	bool edit;			// a frequency is being typed: the bar says "* Effacer", "⌂ Annuler"
 } ab_tiles_t;
 
 void ab_tiles_draw(const ab_tiles_t *m);

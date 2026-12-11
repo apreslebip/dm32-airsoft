@@ -1353,6 +1353,157 @@ static void test_vibrate(void)
 	CHECK(hw.vibes == 6 && hw.vibe_ms[5] == 150);
 }
 
+// Scans beside the selected channel (RSCAN_ZONE with a zone, RSCAN_ALL, RSCAN_BAND): the radio leaves the selected
+// channel only to listen, never stops on it or its frequency, and is back on it when the scan ends; PTT talks there
+// unless the UI armed the signal (RSCAN_TAKE)
+static void far_zone(void)
+{
+	add(8, "Far", 445900000, RADIO_MODE_FM);
+	memset(&zone2, 0, sizeof(zone2));
+	strcpy(zone2.name, "Far zone");
+	zone2.count = 2;
+	zone2.channels[0] = 8;
+	zone2.channels[1] = 5;
+	nzones = 2;
+}
+
+static bool on_home(void)
+{
+	return sm.view.scan == SCAN_OFF && !sm.view.vfo && sm.view.zone_index == 0 && sm.view.zone_pos == 0 &&
+	       sm.view.ch.rx_hz == 146520000 && strcmp(sm.view.ch.name, "Home") == 0;
+}
+
+static void test_widget_scan_zone(void)
+{
+	start();
+	far_zone();
+	req(RREQ_ZONE_POS, 0);
+	// Refused: a zone that isn't there
+	req2(RREQ_SCAN, RSCAN_ZONE, 3);
+	CHECK(on_home());
+	// Zone 1 only: its two channels in turn
+	req2(RREQ_SCAN, RSCAN_ZONE, 2);
+	CHECK(sm.view.scan == SCAN_ZONE && sm.view.zone_index == 1 && sm.view.zone_pos == 0);
+	bool stray = false, seen1 = false;
+	for (int i = 0; i < 200; i++) {
+		run(25);
+		stray |= sm.view.zone_index != 1;
+		seen1 |= sm.view.zone_pos == 1;
+	}
+	CHECK(!stray && seen1 && sm.scan.steps >= 4);
+	// A signal on Far: it holds, and a stop puts the radio back on Home
+	signal_on(0, 445900000, 30, no_tone);
+	for (int i = 0; i < 200 && sm.view.scan_phase != SCAN_PH_HOLD; i++) {
+		run(25);
+	}
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD && sm.view.zone_index == 1 && sm.view.zone_pos == 0 &&
+	      sm.view.state == RS_RX);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(on_home());
+	// Resume "stop" doesn't end it on a signal: it holds as in carrier mode
+	settings(set_resume_stop);
+	req2(RREQ_SCAN, RSCAN_ZONE, 2);
+	for (int i = 0; i < 200 && sm.view.scan_phase != SCAN_PH_HOLD; i++) {
+		run(25);
+	}
+	CHECK(sm.view.scan == SCAN_ZONE && sm.view.scan_phase == SCAN_PH_HOLD && sm.view.zone_index == 1);
+	// PTT on the hold: on Home (A keeps PTT), the scan ends
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && on_home());
+	req(RREQ_PTT, 0);
+	run(500);
+	// Armed by the UI (Prendre): PTT on the hold talks on Far
+	req2(RREQ_SCAN, RSCAN_ZONE, 2);
+	for (int i = 0; i < 200 && sm.view.scan_phase != SCAN_PH_HOLD; i++) {
+		run(25);
+	}
+	req2(RREQ_SCAN, RSCAN_TAKE, 1);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && sm.view.scan == SCAN_OFF && sm.view.zone_index == 1 &&
+	      sm.view.ch.rx_hz == 445900000);
+	req(RREQ_PTT, 0);
+	hw.sig[0].hz = 0;
+	run(500);
+	// Nuisance on the hold, then a cancel: back on the zone 1 channel the radio was on
+	req(RREQ_ZONE_POS, 0);
+	CHECK(sm.view.zone_index == 1 && sm.view.zone_pos == 0);
+	req2(RREQ_SCAN, RSCAN_ZONE, 2);		// its own zone: never Far itself
+	bool far = false;
+	for (int i = 0; i < 200; i++) {
+		run(25);
+		far |= sm.view.zone_pos == 0;
+	}
+	CHECK(sm.view.scan == SCAN_ZONE && !far);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.zone_index == 1 && sm.view.zone_pos == 0);
+}
+
+static void test_widget_scan_all(void)
+{
+	start();
+	far_zone();
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_SCAN, RSCAN_ALL);
+	CHECK(sm.view.scan == SCAN_ZONE);
+	bool home = false, zone0 = false, zone1 = false, skip = false;
+	for (int i = 0; i < 600; i++) {
+		run(25);
+		home |= sm.view.zone_index == 0 && sm.view.zone_pos == 0;
+		zone0 |= sm.view.zone_index == 0 && sm.view.zone_pos != 0;
+		zone1 |= sm.view.zone_index == 1;
+		skip |= sm.view.zone_index == 0 && sm.view.zone_pos == 2;
+	}
+	CHECK(!home && zone0 && zone1 && !skip);
+	// A codeplug reload ends it on Home
+	req(RREQ_RELOAD, 0);
+	CHECK(on_home());
+	// One zone only: ALL sweeps it
+	nzones = 1;
+	req(RREQ_SCAN, RSCAN_ALL);
+	CHECK(sm.view.scan == SCAN_ZONE && sm.view.zone_index == 0 && sm.view.zone_pos == 1);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(on_home());
+	// Not from the VFO
+	req(RREQ_VFO, 1);
+	req(RREQ_SCAN, RSCAN_ALL);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.vfo);
+}
+
+static void test_widget_scan_band(void)
+{
+	start();
+	req(RREQ_ZONE_POS, 5);		// the DMR channel: the band scan listens in FM
+	req(RREQ_ZONE_POS, 0);
+	// 10 MHz steps: from Home's frequency, both bands, the gap jumped, Home's frequency left out
+	req2(RREQ_SCAN, RSCAN_BAND, 10000000);
+	CHECK(sm.view.scan == SCAN_VFO && !sm.view.vfo && sm.view.zone_pos == 0 && sm.view.ch.rx_hz == 156520000 &&
+	      sm.view.ch.mode == RADIO_MODE_FM && sm.view.ch.rx_tone.type == TONE_NONE);
+	bool gap = false, near_home = false, uhf = false, low = false;
+	for (int i = 0; i < 800; i++) {
+		run(25);
+		uint32_t hz = sm.view.ch.rx_hz;
+		gap |= hz > 174000000 && hz < 400000000;
+		near_home |= hz > 141520000 && hz < 151520000;
+		uhf |= hz == 400000000;
+		low |= hz == 136000000;
+	}
+	CHECK(!gap && !near_home && uhf && low && sm.view.zone_pos == 0);
+	// A carrier: it holds there, a stop puts Home back
+	signal_on(0, 420000000, 30, no_tone);
+	for (int i = 0; i < 400 && sm.view.scan_phase != SCAN_PH_HOLD; i++) {
+		run(25);
+	}
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD && sm.view.ch.rx_hz == 420000000 && sm.view.state == RS_RX);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(on_home());
+	hw.sig[0].hz = 0;
+	// The default step (12.5 kHz)
+	req2(RREQ_SCAN, RSCAN_BAND, 0);
+	CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.rx_hz == 146532500);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(on_home());
+}
+
 static void test_zone_scan(void)
 {
 	start();
@@ -4265,10 +4416,10 @@ static void test_battery_save(void)
 	CHECK(hw.sleeps == 0);			// the settings change counts as activity
 	run(1200);
 	CHECK(hw.sleeps >= 1);
-	// Cycles: awake 125 ms, asleep 400 ms
+	// Cycles: awake 125 ms, asleep 200 ms (rx_save 2)
 	int s0 = hw.sleeps;
 	run(5000);
-	CHECK(hw.sleeps - s0 >= 9 && hw.sleeps - s0 <= 11 && hw.status_asleep == 0);
+	CHECK(hw.sleeps - s0 >= 14 && hw.sleeps - s0 <= 16 && hw.status_asleep == 0);
 	// A signal is found at the next wake and stops the saving
 	signal_on(0, 146520000, 30, no_tone);
 	run(600);
@@ -5474,6 +5625,9 @@ int main(void)
 	test_beep_custom();
 	test_vibe_module();
 	test_zone_scan();
+	test_widget_scan_zone();
+	test_widget_scan_all();
+	test_widget_scan_band();
 	test_scan_board_dwell();
 	test_scan_ptt_and_modes();
 	test_vfo_scan();

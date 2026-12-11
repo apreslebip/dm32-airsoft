@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Après le bip
 // The card's settings (ab_tiles.h), laid out as the simulator's CSS lays them out: .edh, .edn, .edf, .tiles.cmp, .hint
 // and the bar. Lengths in 1/128 px (ab_text.h)
+#include <stdio.h>
 #include <string.h>
 #include "ab_tiles.h"
 
@@ -31,26 +32,29 @@ static void head(const ab_tiles_t *m)
 
 // A tile's value: 14 px bold, or a frequency 13 px bold with letter-spacing -1px and its last digits small
 // (.tl b:has(.fd), .tl .fd { font-size: .55em })
-static int32_t value_w(const ab_tile_t *t)
+static void edit_text(const ab_tile_t *t, char out[8])
 {
-	if (!t->vsub[0])
-		return ab_text_width(&ab_font_r14, t->value, 0);
-	return ab_text_width(&ab_font_r14, t->value, -P(1)) + P(1) + ab_text_width(&ab_font_r14, t->vsub, 0);
+	size_t n = strlen(t->value), k = 0;
+	for (size_t i = 0; i < 6; i++) {
+		if (i == 3)
+			out[k++] = '.';
+		out[k++] = i < n ? t->value[i] : '_';
+	}
+	out[k] = '\0';
 }
 
-// The label's lines: one, or two cut at its space when it is wider than the tile's inside (it wraps in the simulator)
-static int label_lines(const char *s, char l1[12], char l2[12], int32_t room)
+// The value's width, its small last digits ("00") left out when keep_sub is false
+static int32_t value_w(const ab_tile_t *t, bool keep_sub)
 {
-	strcpy(l1, s);
-	l2[0] = '\0';
-	const char *sp = strchr(s, ' ');
-	if (ab_text_width(&ab_font_r14, s, 0) <= room || sp == NULL)
-		return 1;
-	size_t n = (size_t)(sp - s);
-	memcpy(l1, s, n);
-	l1[n] = '\0';
-	strcpy(l2, sp + 1);
-	return 2;
+	const ab_font_t *f = &ab_font_r14;
+	if (t->edit) {
+		char s[8];
+		edit_text(t, s);
+		return ab_text_width(f, s, -P(1)) + (keep_sub ? P(1) + ab_text_width(f, "00", 0) : 0);
+	}
+	if (!t->vsub[0])
+		return ab_text_width(f, t->value, 0);
+	return ab_text_width(f, t->value, -P(1)) + (keep_sub ? P(1) + ab_text_width(f, t->vsub, 0) : 0);
 }
 
 // .tl: 1 px border radius 3, padding 3px, its name over its value, 3 px apart, both centered (overflowing up and down
@@ -62,24 +66,39 @@ static void tile(const ab_tile_t *t, int32_t x, int32_t y, bool sel, color_t col
 		ab_box(x, y, TILE_W, TILE_H, 3, 1, col, SEL_FILL_A, true);
 	else
 		ab_box(x, y, TILE_W, TILE_H, 3, 1, AB_LN, AB_SUR, true);
-	char l1[12], l2[12];
-	int32_t in_w = TILE_W - P(2) - P(6);
-	int lines = label_lines(t->label, l1, l2, in_w);
+	const int lines = 1;	// .tl span{white-space:nowrap}: the label stays on one line ("Son PTT")
 	int32_t vh = t->vsub[0] ? LH14 : LH14;
 	int32_t ch = lines * LH14 + P(3) + vh;
 	int32_t top = y + P(1) + P(3) + ab_center(TILE_H - P(2) - P(6) - ch);
-	for (int i = 0; i < lines; i++) {
-		const char *s = i ? l2 : l1;
-		int32_t lt = top + i * LH14;
-		ab_text(f, x + ab_center(TILE_W - ab_text_width(f, s, 0)), ab_baseline(f, lt, LH14), s, AB_SUB, 0);
-	}
-	int32_t vt = top + lines * LH14 + P(3), vx = x + ab_center(TILE_W - value_w(t));
-	if (t->vsub[0]) {
-		int32_t base = ab_baseline(&ab_font_r14, vt, LH14);
-		vx = ab_text(&ab_font_r14, vx, base, t->value, AB_TX, -P(1));
-		ab_text(&ab_font_r14, vx + P(1), base, t->vsub, AB_SUB, 0);
+	ab_text(f, x + ab_center(TILE_W - ab_text_width(f, t->label, 0)), ab_baseline(f, top, LH14), t->label, AB_SUB, 0);
+	// the value in the tile's content box (1 px border, 3 px padding): centered when it fits there, else a frequency's
+	// small last digits left out, and what is still too wide cut with an ellipsis (.tl b { max-width: 100%;
+	// text-overflow: ellipsis }: "Moyen…", "438.25…")
+	int32_t room = TILE_W - P(2) - P(6), left = x + P(4);
+	int32_t vt = top + lines * LH14 + P(3), base = ab_baseline(f, vt, LH14);
+	bool keep_sub = value_w(t, true) <= room;
+	int32_t vw = value_w(t, true), vx = vw <= room ? x + ab_center(TILE_W - vw) : left;
+	int32_t right = left + room;
+	if (t->edit) {
+		// the digits typed, the blanks in blue (.tl b u), the dot after three, then the small "00" (.fd)
+		char s[8];
+		edit_text(t, s);
+		for (size_t i = 0; s[i]; i++) {
+			char c[2] = { s[i], 0 };
+			vx = ab_text(f, vx, base, c, s[i] == '_' ? AB_BLUE : AB_TX, -P(1));
+		}
+		if (keep_sub)
+			ab_text(f, vx + P(1), base, "00", AB_SUB, 0);
+	} else if (t->vsub[0] && keep_sub) {
+		vx = ab_text_fit(f, vx, base, t->value, AB_TX, -P(1), right);
+		ab_text(f, vx + P(1), base, t->vsub, AB_SUB, 0);
+	} else if (t->vsub[0]) {
+		// too wide with its small digits: cut where the whole overflows, as the simulator's ellipsis ("438.25…")
+		char all[AB_TEXT_MAX + 4];
+		snprintf(all, sizeof all, "%s%s", t->value, t->vsub);
+		ab_text_fit(f, vx, base, all, AB_TX, -P(1), right);
 	} else {
-		ab_text(&ab_font_r14, vx, ab_baseline(&ab_font_r14, vt, LH14), t->value, AB_TX, 0);
+		ab_text_fit(f, vx, base, t->value, AB_TX, 0, right);
 	}
 }
 
@@ -89,8 +108,9 @@ void ab_tiles_draw(const ab_tiles_t *m)
 	gfx_clear(AB_BG);
 	color_t col = m->card == 'B' ? AB_AMBER : AB_BLUE;
 	head(m);
-	// .edn: 40 px bold, margin-left 5px, letter-spacing -1px; .edf: padding 0 6px 2px, the frequency in --sub
-	ab_text(&ab_font_b40, P(5), ab_baseline(&ab_font_b40, P(24), P(42)), m->name, AB_TX, -P(1));
+	// .edn: 40 px bold, margin-left 5px, letter-spacing -1px, cut with an ellipsis 6 px from the right edge as the
+	// home card's name (.big); .edf: padding 0 6px 2px, the frequency in --sub
+	ab_text_fit(&ab_font_b40, P(5), ab_baseline(&ab_font_b40, P(24), P(42)), m->name, AB_TX, -P(1), P(214));
 	int32_t base = ab_baseline(f, P(66), LH14);
 	int32_t x = ab_text(f, P(6), base, m->freq, AB_SUB, 0);
 	if (m->freq_sub[0])
@@ -103,5 +123,6 @@ void ab_tiles_draw(const ab_tiles_t *m)
 	int32_t rows = (m->n + 2) / 3, ht = gy + rows * TILE_H + (rows - 1) * P(6) + P(4) + P(3);
 	ab_text(f, P(5), ab_baseline(f, ht, P(17.5)), m->hint, AB_SUB, 0);
 	ab_bar_item_t it[2] = { { "◎", "Changer", 0, false }, { "⌂", "Retour", 0, true } };
-	ab_bar(it, 2);
+	ab_bar_item_t ed[2] = { { "*", "Effacer", 0, false }, { "⌂", "Annuler", 0, true } };
+	ab_bar(m->edit ? ed : it, 2);
 }

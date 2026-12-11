@@ -7,18 +7,25 @@
 
 void set(char *d, const char *s);
 
-static void texte(uint8_t sel)
+static void texte_card(uint8_t sel, char card, const char *name)
 {
 	static ab_texte_t m;
 	static const char *const q[AB_QUICK_N] = { "EN POSITION", "AU DEPART", "RAS", "RECU" };
 	memset(&m, 0, sizeof m);
-	m.d.card = 'A';
-	set(m.d.name, "Golf");
+	m.d.card = card;
+	set(m.d.name, name);
 	m.sel = sel;
 	for (int i = 0; i < AB_QUICK_N; i++)
 		set(m.quick[i], q[i]);
 	ab_texte_draw(&m);
 }
+
+static void texte(uint8_t sel) { texte_card(sel, 'A', "Golf"); }
+
+// SIM texte_ab {"v": "texte", "sel": 1, "tCard": "AB", "tDest": "Golf", "w": "B", "wList": 0, "wCh": 1}
+void abs_texte_ab(void) { texte_card(1, 'X', "Golf + HAUTE"); }
+// SIM texte_b {"v": "texte", "sel": 2, "tCard": "B", "tDest": "Golf", "w": "B", "wList": 0, "wCh": 1}
+void abs_texte_b(void) { texte_card(2, 'B', "HAUTE"); }
 
 // SIM texte_quick {"v": "texte", "sel": 0, "tCard": "A", "tDest": "Golf"}
 void abs_texte_quick(void) { texte(0); }
@@ -33,7 +40,7 @@ void abs_relire_short(void)
 	memset(&m, 0, sizeof m);
 	m.d.card = 'A';
 	set(m.d.name, "Golf");
-	set(m.d.count, "11 / 60");
+	set(m.d.count, "11 / 140");
 	set(m.text, "EN POSITION");
 	set(m.send_key, "PTT");
 	ab_relire_draw(&m);
@@ -46,10 +53,23 @@ void abs_relire_long(void)
 	memset(&m, 0, sizeof m);
 	m.d.card = 'A';
 	set(m.d.name, "Golf");
-	set(m.d.count, "49 / 60");
+	set(m.d.count, "49 / 140");
 	set(m.text, "CONTACT 2 VEH NORD FERME DANS LA CLAIRIERE AU SUD");
 	set(m.send_key, "PTT");
 	ab_relire_draw(&m);
+}
+
+// SIM ecrire_ab {"v": "ecrire", "tCard": "AB", "tDest": "Golf", "w": "B", "wList": 0, "wCh": 1, "wr": "RAS"}
+void abs_ecrire_ab(void)
+{
+	static ab_ecrire_t m;
+	memset(&m, 0, sizeof m);
+	m.d.card = 'X';
+	set(m.d.name, "Golf + HAUTE");
+	set(m.d.count, "3 / 140");
+	set(m.text, "RAS");
+	set(m.del_key, "*");
+	ab_ecrire_draw(&m);
 }
 
 // SIM ecrire_text {"v": "ecrire", "tCard": "A", "tDest": "Paul", "wr": "CONTACT 2 VEH NORD FERME"}
@@ -59,7 +79,7 @@ void abs_ecrire_text(void)
 	memset(&m, 0, sizeof m);
 	m.d.card = 'A';
 	set(m.d.name, "Paul");
-	set(m.d.count, "24 / 60");
+	set(m.d.count, "24 / 140");
 	set(m.text, "CONTACT 2 VEH NORD FERME");
 	set(m.del_key, "*");
 	ab_ecrire_draw(&m);
@@ -78,9 +98,10 @@ void abs_msgs_two(void)
 {
 	static ab_msgs_t m;
 	memset(&m, 0, sizeof m);
-	m.n = 2;
+	m.n = 3;
 	row(&m.row[0], true, "Hulky", "2 min", "AU DEPART");
 	row(&m.row[1], false, "Golf", "5 min", "EN POSITION");
+	row(&m.row[2], false, "Hulky", "Remis", "RAS");
 	set(m.del_key, "*");
 	ab_msgs_draw(&m);
 }

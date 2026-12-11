@@ -38,7 +38,8 @@ void ab_title(const char *title)
 {
 	const ab_font_t *f = &ab_font_r14;
 	ab_box(0, 0, P(220), P(24), 3, 0, AB_BG, ab_mix(AB_TX, AB_BG, 7), true);
-	ab_text(f, P(6), ab_baseline(f, ab_center(P(24) - LH14), LH14), title, AB_SUB, 0);
+	// a title longer than the bar is cut with an ellipsis at its padding, never drawn past it
+	ab_text_fit(f, P(6), ab_baseline(f, ab_center(P(24) - LH14), LH14), title, AB_SUB, 0, P(214));
 }
 
 // The toast's check (TICON: an SVG path M7 13.5 11 17.5 19 8.5 in a 26 x 26 box drawn 34 x 34, stroke 3.2, round
@@ -85,6 +86,129 @@ static void check(int32_t x, int32_t y, color_t c)
 		}
 }
 
+// s cut into lines of at most room wide (1/128 px), at spaces, a word wider than a line where it passes it; at most
+// max lines, the last one ending in an ellipsis when text is left. Returns the lines
+#define TOAST_W	48
+static size_t next_cp(const char *s, size_t i)
+{
+	i++;
+	while (s[i] && ((uint8_t)s[i] & 0xC0u) == 0x80u)	// a UTF-8 character's continuation bytes
+		i++;
+	return i;
+}
+
+static int wrap(const ab_font_t *f, const char *s, int32_t room, int max, char out[][TOAST_W])
+{
+	char buf[TOAST_W + 4];
+	int n = 0;
+	while (*s == ' ')
+		s++;
+	while (*s && n < max) {
+		size_t fit = 0, word = 0;
+		for (size_t k = next_cp(s, 0);; k = next_cp(s, k)) {
+			if (k > TOAST_W - 1)
+				break;
+			memcpy(buf, s, k);
+			buf[k] = '\0';
+			if (ab_text_width(f, buf, 0) > room)
+				break;
+			fit = k;
+			if (s[k] == ' ' || s[k] == '\0')
+				word = k;
+			if (s[k] == '\0')
+				break;
+		}
+		if (fit == 0)
+			fit = next_cp(s, 0);
+		size_t cut = word ? word : fit;
+		const char *rest = s + cut;
+		while (*rest == ' ')
+			rest++;
+		if (n == max - 1 && *rest) {
+			// the last line and more left: as much as leaves room for the ellipsis
+			size_t keep = 0;
+			for (size_t k = next_cp(s, 0); s[k - 1] && k + 4 <= TOAST_W; k = next_cp(s, k)) {
+				memcpy(buf, s, k);
+				memcpy(buf + k, "…", 4);
+				if (ab_text_width(f, buf, 0) > room)
+					break;
+				keep = k;
+				if (s[k] == '\0')
+					break;
+			}
+			while (keep > 0 && s[keep - 1] == ' ')
+				keep--;
+			memcpy(out[n], s, keep);
+			memcpy(out[n] + keep, "…", 4);
+			return n + 1;
+		}
+		memcpy(out[n], s, cut);
+		out[n++][cut] = '\0';
+		s = rest;
+	}
+	return n;
+}
+
+// A toast's lone card letter (A, B, S, E) is the card's chip, as the simulator's CHIP does: after the start, a space or
+// a parenthesis, before the end, a space, a closing parenthesis, a comma, a dot or a colon, and not "A qui"
+static bool chip_at(const char *s, size_t i)
+{
+	char c = s[i];
+	if (c != 'A' && c != 'B' && c != 'S' && c != 'E')
+		return false;
+	if (i > 0 && s[i - 1] != ' ' && s[i - 1] != '(')
+		return false;
+	char n = s[i + 1];
+	if (n != '\0' && n != ' ' && n != ')' && n != ',' && n != '.' && n != ':')
+		return false;
+	return !(strncmp(s + i + 1, " qui", 4) == 0 || strncmp(s + i + 1, " QUI", 4) == 0);
+}
+
+static ab_card_kind_t chip_kind(char c)
+{
+	return c == 'A' ? AB_CARD_A : c == 'B' ? AB_CARD_B : c == 'S' ? AB_CARD_SCAN : AB_CARD_TEAM;
+}
+
+// One toast line centered in the 140 px box, its chips drawn as chips (16 px, 4 px after); the text between in fg
+static void chip_line(const ab_font_t *f, int32_t lh, int32_t top, const char *s, color_t fg)
+{
+	size_t len = strlen(s);
+	if (len < 2) {
+		ab_text(f, P(40) + ab_center(P(140) - ab_text_width(f, s, 0)), ab_baseline(f, top, lh), s, fg, 0);
+		return;
+	}
+	int32_t w = 0;
+	size_t from = 0;
+	char buf[TOAST_W + 4];
+	for (size_t i = 0; i <= len; i++) {
+		bool chip = i < len && chip_at(s, i);
+		if (i < len && !chip)
+			continue;
+		memcpy(buf, s + from, i - from);
+		buf[i - from] = '\0';
+		w += ab_text_width(f, buf, 0);
+		if (chip)
+			w += P(16) + P(4);
+		from = i + 1;
+	}
+	int32_t x = P(40) + ab_center(P(140) - w), base = ab_baseline(f, top, lh);
+	from = 0;
+	for (size_t i = 0; i <= len; i++) {
+		bool chip = i < len && chip_at(s, i);
+		if (i < len && !chip)
+			continue;
+		memcpy(buf, s + from, i - from);
+		buf[i - from] = '\0';
+		x = ab_text(f, x, base, buf, fg, 0);
+		if (chip) {
+			int32_t lt = top + (base - ab_baseline(&ab_font_r14, top, LH14));
+			ab_letter(x, lt, s[i], ab_card_color(chip_kind(s[i])));
+			x += P(16) + P(4);
+		}
+		from = i + 1;
+	}
+}
+
 void ab_toast(const char *title, const char *line, ab_ctx_t ctx, bool refused)
 {
 	// .tov: rgba(0, 0, 0, .55) over the whole screen
@@ -96,39 +220,16 @@ void ab_toast(const char *title, const char *line, ab_ctx_t ctx, bool refused)
 		}
 	// .hud: 140 px wide, at least 120 high, padding 12px 8px, its lines 5 px apart and centered
 	const ab_font_t *fi = &ab_font_b40, *fb = &ab_font_b16, *f = &ab_font_r14;
-	// the title wraps at spaces to fit 124 px (140 less the padding), up to three lines 18.4 px apart (.hud b)
-	char tl[3][40];
-	int nt = 0;
-	const char *p = title;
-	while (*p && nt < 3) {
-		size_t best = 0, i = 0;
-		char buf[40];
-		while (p[i] && i < sizeof buf - 1) {
-			if (p[i] == ' ' || p[i + 1] == '\0') {
-				size_t k = p[i] == ' ' ? i : i + 1;
-				memcpy(buf, p, k);
-				buf[k] = '\0';
-				if (best != 0 && ab_text_width(fb, buf, 0) > P(124))
-					break;
-				best = k;
-			}
-			i++;
-		}
-		if (best == 0)
-			best = i;
-		if (nt == 2)
-			best = strlen(p) < sizeof tl[0] ? strlen(p) : sizeof tl[0] - 1;
-		memcpy(tl[nt], p, best);
-		tl[nt++][best] = '\0';
-		p += best;
-		while (*p == ' ')
-			p++;
-	}
+	// the title (.hud b, 18.4 px apart) and the line under it (.hud span) wrap at spaces in 124 px (140 less the
+	// padding). The simulator lets the box grow: up to three lines and eight, so the box stays on the screen, the
+	// last one ending in an ellipsis when more is left
+	static char tl[3][TOAST_W], bl[8][TOAST_W];
+	int nt = wrap(fb, title, P(124), 3, tl), nb = wrap(f, line, P(124), 8, bl);
 	if (nt == 0)
 		tl[nt++][0] = '\0';
 	int32_t lh16 = P(18) + P(2) / 5;	// 18.4 px
-	int32_t ih = refused ? P(40) : P(34), th = LH16 + (nt - 1) * lh16, lh = line[0] ? LH14 : 0;
-	int32_t ch = ih + P(5) + th + (line[0] ? P(5) + lh : 0);
+	int32_t ih = refused ? P(40) : P(34), th = nt * lh16, lh = nb * LH14;
+	int32_t ch = ih + P(5) + th + (nb ? P(5) + lh : 0);
 	int32_t h = ch + P(24) < P(120) ? P(120) : ch + P(24);
 	int32_t x = P(40), y = ab_center(P(310) - h) * 2 / 2;
 	ab_box(x, y, P(140), h, 4, 0, AB_BG, ab_mix(AB_TX, AB_BG, 10), true);
@@ -143,21 +244,18 @@ void ab_toast(const char *title, const char *line, ab_ctx_t ctx, bool refused)
 	// the apps; the text color for B, the scan and a refusal
 	color_t tc = !refused && (ctx == AB_CTX_A || ctx == AB_CTX_APPS) ? ctx_color(ctx) : AB_TX;
 	for (int i = 0; i < nt; i++) {
-		int32_t ly = top + i * lh16;
-		ab_text_fit(fb, x + ab_center(P(140) - ab_text_width(fb, tl[i], 0)), ab_baseline(fb, ly, LH16), tl[i], tc, 0,
-			x + P(132));
+		chip_line(fb, lh16, top + i * lh16, tl[i], tc);
 	}
-	if (line[0]) {
-		top += th + P(5);
-		ab_text(f, x + ab_center(P(140) - ab_text_width(f, line, 0)), ab_baseline(f, top, lh), line, AB_SUB, 0);
-	}
+	top += th + P(5);
+	for (int i = 0; i < nb; i++)
+		chip_line(f, LH14, top + i * LH14, bl[i], AB_SUB);
 }
 
 void ab_toast_text(const char *text, ab_ctx_t ctx)
 {
 	// as the simulator's TOASTH: "Title · line" or "Title : line"; a refusal (its first words) is red with a cross
 	static const char *const refusals[] = { "Pas de", "Hors bande", "Verrouillé", "Rien sous A", "A est en FM",
-						"Message vide", "Cocher une liste", "Molette : canal FM", "Pas encore" };
+						"Message vide", "Cocher une liste", "Molette : canal FM", "Pas envoyée" };
 	// the radio's own toasts are its one-byte text (Latin-1, text alternates): as UTF-8 first, to cut and compare
 	char u8[96];
 	ab_text_utf8(text, u8, sizeof u8);
@@ -166,7 +264,7 @@ void ab_toast_text(const char *text, ab_ctx_t ctx)
 	for (size_t i = 0; i < sizeof refusals / sizeof refusals[0]; i++)
 		if (strncmp(text, refusals[i], strlen(refusals[i])) == 0)
 			refused = true;
-	char title[40], line[40];
+	char title[48], line[96];	// up to what ab_toast wraps: the rest is cut there with an ellipsis
 	const char *cut = strstr(text, " · "), *cut2 = strstr(text, " : ");
 	size_t skip = 4;		// " · " is 4 bytes (the dot is two), " : " three
 	if (cut == NULL || (cut2 != NULL && cut2 < cut)) {
@@ -193,7 +291,9 @@ void ab_sub(int32_t y, const char *left, char card, const char *right)
 	// each side centered in the line; a side holding the card's letter is a pixel taller, its text half a pixel lower
 	int32_t top = y + ab_center(P(21) - LH14), base = ab_baseline(f, top, LH14);
 	int32_t ltop = card ? y + ab_center(P(21) - LH14 - AB_LT_RISE) + AB_LT_RISE : top;
-	int32_t x = ab_text(f, P(5), ab_baseline(f, ltop, LH14), left, AB_SUB, 0);
+	// the left words cut with an ellipsis before the right ones and the letter (.sub2>span, text-overflow: ellipsis)
+	int32_t rx = right != NULL && right[0] ? P(215) - ab_text_width(f, right, 0) : P(215);
+	int32_t x = ab_text_fit(f, P(5), ab_baseline(f, ltop, LH14), left, AB_SUB, 0, rx - (card ? P(16) : 0));
 	if (card) {
 		// .sub2 .lt: the card's letter after the words (16 x 16, filled)
 		ab_card_kind_t k = card == 'B' ? AB_CARD_B : card == 'S' ? AB_CARD_SCAN : card == 'E' ? AB_CARD_TEAM : AB_CARD_A;

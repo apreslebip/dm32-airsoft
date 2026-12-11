@@ -264,7 +264,7 @@ typedef struct {
 	uint32_t aes_mi_res;
 	// Small settings of a UI built with its own screens (CONFIG_AB_UI: core/ui/ab_store.h ab_pref_t, one byte each;
 	// appended: an older record reads 0, each one's default)
-	uint8_t ui_ext_pref[4];
+	uint8_t ui_ext_pref[8];
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

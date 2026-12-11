@@ -139,12 +139,12 @@
 #define RADIO_VOX_RX_GUARD_MS	500
 
 // Receiver battery saving: awake RADIO_SAVE_WAKE_MS (the first RADIO_SAVE_SETTLE_MS of it ignored), asleep
-// RADIO_SAVE_SLEEP_MS x 1, 2 or 4. The wake gives three squelch polls 25 ms apart: 50 ms, more than the 30 ms gap
+// RADIO_SAVE_SLEEP_MS x 1, 2 or 3 (100, 200, 300 ms). The wake gives three squelch polls 25 ms apart: 50 ms, more than the 30 ms gap
 // between a DMR portable's bursts, so a wake always reads its carrier once (two polls, at 100 ms, could both fall in
 // gaps, and with the cycle then a multiple of the 60 ms frame, every later wake too)
 #define RADIO_SAVE_WAKE_MS	125
 #define RADIO_SAVE_SETTLE_MS	50
-#define RADIO_SAVE_SLEEP_MS	200
+#define RADIO_SAVE_SLEEP_MS	100
 
 typedef enum {
 	RREQ_CH_STEP,		// arg: direction
@@ -297,6 +297,8 @@ typedef struct {
 	uint8_t scan_kind;		// the scan or dual watch running (scan_kind_t), started again on the return
 	uint8_t dual_sel;
 	uint32_t scan_lo_hz, scan_hi_hz;	// SCAN_VFO: its range
+	uint8_t scan_src;		// scan_src_t, with its argument: the zone, or the band's step
+	uint32_t scan_arg;
 	radio_dual_ref_t dual[2];	// SCAN_DUAL: its pair
 #endif
 #if CONFIG_P25
@@ -422,6 +424,13 @@ typedef struct {
 	// Zone scan, an FM stop about to hold on a signal that may be digital (scan_mixed): the FM stop, while the scan
 	// checks the digital channel of its frequency, and whether that check heard its mode's signal; then the FM stop
 	// the check heard none on, which holds when the scan goes back to it. SCAN_NO_POS: none
+	// A scan beside the selected channel (scan_src_t): where it sweeps, the zone the radio goes back to and the
+	// zone or step it was asked with
+	uint8_t scan_src;
+	uint16_t scan_zone_origin;
+	uint32_t scan_arg;
+	bool scan_take;		// armed by the UI (RSCAN_TAKE): PTT on a signal takes the channel the scan stopped on
+	bool scan_keep;		// the scan ends on the channel it is on (PTT on a signal), not back on the selected one
 	uint16_t scan_twin_fm;
 	uint16_t scan_fm_heard;
 	bool scan_twin_digital;

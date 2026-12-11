@@ -135,6 +135,13 @@ bool ui_svc_save_talk_target(uint32_t id, bool private_call);
 // --- Scan (radio-features). Whether a scan runs is radio_view_t.scan ---
 bool ui_svc_scan(bool on);			// on: the zone (in the VFO: the band); off: stop where it is
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
+// A scan beside the selected channel (radio-features.md 2.4): a zone by index, every zone, or the board's bands. The
+// selected channel stays: the scan stops back on it. take: PTT on the scan's signal talks there (else on the channel)
+#define UI_SCAN_ZONE	1
+#define UI_SCAN_ALL	2
+#define UI_SCAN_BAND	3
+bool ui_svc_scan_src(uint8_t src, uint16_t zone);
+bool ui_svc_scan_take(bool take);
 // Dual watch (docs/ux/dual-watch.md): two channels, each a channel of any zone or the VFO. ref[sel] is the selected
 // one: PTT transmits on it (and the watch goes on after), keys and quick settings act on it. NULL refs stop the
 // watch on the selected one. False: the radio can't watch this pair (today's radio core: two channels of one zone)
@@ -183,7 +190,10 @@ bool ui_svc_t3_cli(uint32_t gw, char *out, size_t len);
 #endif
 
 // --- Beeps (radio-features): the radio sounds key beeps only when its key_beep setting is on ---
-typedef enum { UI_BEEP_KEY, UI_BEEP_ERROR, UI_BEEP_MESSAGE, UI_BEEP_BATTERY_LOW, UI_BEEP_CALL_ALERT } ui_beep_t;
+typedef enum {
+	UI_BEEP_KEY, UI_BEEP_ERROR, UI_BEEP_MESSAGE, UI_BEEP_BATTERY_LOW, UI_BEEP_CALL_ALERT,
+	UI_BEEP_TICK_HIGH, UI_BEEP_TICK_LOW_TWICE,	// short ticks of a UI's own (its start of transmission sound)
+} ui_beep_t;
 void ui_svc_beep(uint8_t beep);
 // --- Vibration (radio-features 4.1): a pattern on the board's motor; the UI asks only when Settings > Sound >
 // Vibrate is on. Weak no-op without CONFIG_VIBRATE ---
@@ -337,11 +347,14 @@ uint8_t ui_svc_zone_send(uint16_t zone, uint16_t pos, bool one, uint32_t dst, bo
 // Stop the send going on: what hasn't gone on the air yet stays (zone_share_send_cancel); no UI_EV_ZONE_SENT follows.
 // False: none was going
 bool ui_svc_zone_send_cancel(void);
+// A send is still going (zone_share_send_state SENDING): the next one has to wait
+bool ui_svc_zone_send_busy(void);
 typedef struct {
 	bool channel;		// one channel, not a zone
 	uint32_t serial;	// which offer: the calls below act on this one only
 	uint32_t src;		// the sender's DMR ID
 	uint8_t channels;	// in the record
+	uint8_t texts;		// the texts of a texts record (zone-share.md 4.3: quick messages), then channels is 0
 	uint8_t in_band;	// of them, the ones this radio can receive (the rest are left out)
 	uint8_t unavailable;	// of those, channels on a system the radio doesn't have: they come in unavailable
 	char name[17];		// the zone's (or channel's) name as sent
@@ -362,6 +375,14 @@ typedef struct {
 } ui_zone_offer_ch_t;
 bool ui_svc_zone_offer_channel(uint32_t serial, uint16_t i, ui_zone_offer_ch_t *out);
 void ui_svc_zone_offer_reject(uint32_t serial);
+// Short texts (zone-share.md 4.3): n texts sent to dst (group: a talkgroup) as a texts record named name. n when they
+// went on the queue, 0 when not (a send still going, no DMR channel, no room). The end comes as UI_EV_ZONE_SENT
+uint8_t ui_svc_text_send(const char *name, const char *const *texts, uint8_t n, uint32_t dst, bool group);
+// Text i (0-based) of the offer's texts record, up to 32 characters and the terminator
+bool ui_svc_zone_offer_text(uint32_t serial, uint8_t i, char out[33]);
+// The zone a zone offer's import would update (zone-share.md 5.4: the same sender sent it before and the zone is still
+// there under its name), its name in out; false: it would come in as a new zone
+bool ui_svc_zone_offer_replaces(uint32_t serial, char out[17]);
 // Import it (a storage job): a zone record becomes a zone, or updates the one an earlier send made; a channel record
 // joins zone `zone`. False: a codeplug write is still going on. The end comes as UI_EV_ZONE_IMPORTED
 bool ui_svc_zone_offer_import(uint32_t serial, uint16_t zone);
@@ -544,6 +565,8 @@ void ui_svc_poll(void);
 // Every UI pass: the side key assignment follows a codeplug a CPS wrote, and a change made in Settings goes to the
 // codeplug (CONFIG_KEY_ASSIGN)
 void ui_svc_keys_poll(void);
+// The key map built again and handed to the input task now: what it is built from changed (CONFIG_AB_UI: Touches)
+void ui_svc_keys_apply(void);
 // A home key's event (ACT_HOME_KEY_n, board.home_keys): the action it does now, its function on Home (home true) or
 // the key's own action elsewhere; ACT_NONE for nothing. Any other action comes back as it is (CONFIG_KEY_ASSIGN)
 uint8_t ui_svc_home_key(uint8_t action, uint8_t gesture, bool home);

@@ -31,6 +31,11 @@ static bool parse(const uint8_t *p, int n, zsRecord_t *r)
 		zsChannel_t ch;
 		ok = zsChannelAt(r, i, &ch);
 	}
+	for (int i = 0; ok && (i < r->texts); i++)
+	{
+		char t[ZS_TEXT_MAX + 1];
+		ok = zsTextAt(r, i, t) && (strlen(t) > 0);
+	}
 	free(q);
 	r->data = NULL;
 	return ok;
@@ -623,6 +628,41 @@ static void test_modes(void)
 #endif
 }
 
+// A texts record (4.3): written and read back, its limits, and the forms the parser refuses
+static void test_texts(void)
+{
+	uint8_t buf[ZS_RECORD_MAX], good[ZS_RECORD_MAX];
+	zsRecord_t r;
+	char t[ZS_TEXT_MAX + 1];
+	const char *texts[3] = { "EN POSITION", "RE\xC3\x87U", "0123456789012345678901234567890123456789" };
+	int n = zsWriteTexts(good, sizeof good, 0x1234, "Messages rapides", texts, 3);
+
+	CHECK(n > 0 && parse(good, n, &r) && r.texts == 3 && r.channels == 0 && r.contacts == 0 &&
+		  strcmp(r.name, "Messages rapides") == 0);
+	CHECK(zsParse(good, n, &r) && zsTextAt(&r, 0, t) && strcmp(t, "EN POSITION") == 0);
+	CHECK(zsTextAt(&r, 1, t) && strcmp(t, "RE??U") == 0);				// not ASCII: '?'
+	CHECK(zsTextAt(&r, 2, t) && strlen(t) == ZS_TEXT_MAX);				// cut at 32
+	CHECK(!zsTextAt(&r, 3, t));
+	const char *empty[1] = { "" };
+	CHECK(zsWriteTexts(buf, sizeof buf, 1, "x", empty, 1) == 0);
+	CHECK(zsWriteTexts(buf, sizeof buf, 1, "x", texts, 0) == 0);
+	CHECK(zsWriteTexts(buf, sizeof buf, 1, "x", texts, ZS_TEXTS_MAX + 1) == 0);
+	CHECK(zsWriteTexts(buf, sizeof buf, 0, "x", texts, 1) == 0);			// zone ID 0
+	// header: version, length (2), id (4), flags at 7, counts at 8 and 9; the name (17 octets) then the text count
+	int at = 10 + 1 + 16;
+#define MUT(off, value, expect) do { memcpy(buf, good, (size_t)n); buf[off] = (value); CHECK(parse(buf, n, &r) == (expect)); } while (0)
+	MUT(7, ZS_FLAG_TEXTS | ZS_FLAG_CHANNEL, false);	// texts and a channel
+	MUT(8, 1, false);					// a channel count
+	MUT(9, 1, false);					// a contact count
+	MUT(at, 0, false);					// no texts
+	MUT(at, ZS_TEXTS_MAX + 1, false);
+	MUT(at, 2, false);					// fewer: trailing octets
+	MUT(at + 1, 0, false);					// an empty text
+	MUT(at + 2, 0x07, false);				// a control octet
+#undef MUT
+	CHECK(!parse(good, n - 1, &r));
+}
+
 int main(void)
 {
 	test_roundtrip();
@@ -631,6 +671,7 @@ int main(void)
 	test_messages();
 	test_fuzz();
 	test_modes();
+	test_texts();
 	printf("zoneShareTest: %d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }

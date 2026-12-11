@@ -4,19 +4,24 @@
 //
 // Position au commandement: Up / Down move between Partager, Envoyer par and Rythme; the knob changes the row
 // selected, OK too (on Envoyer par it opens La position part par). La position part par: Up / Down choose A or B, OK
-// takes it (refused on FM: no data there). Identité (Réglages > Identité): the knob moves on the grid of roles, Up /
-// Down by 4, OK keeps the role. P2 opens the apps, Back returns.
+// takes it (refused on FM: no data there), the knob switches A / B. Identité (Réglages > Identité): the knob moves on
+// the grid of roles, Up / Down by 4, OK keeps the role; Up from the first row selects the name, OK there opens Nom.
+// Nom: the radio's name typed with repeated presses of a digit key (2 ABC ... 9 WXYZ, 0 a space, the same key within
+// 0.9 s the next letter), * erases; OK writes it (the radio name of the codeplug) and returns to Identité, Back
+// returns without it. P2 opens the apps, Back returns.
 //
 // Sending (ab_pos_tick, from every view): once on, the position goes as a Cursor on Target event (ab_cot.h) with the
 // radio's role, one UDP datagram to the channel's talkgroup on the card chosen, every 1, 2 or 5 minutes and as soon as
 // the radio has moved 15 m; or, at the rhythm Au PTT, after each transmission only. It needs a GPS fix with its time
-// (UTC) and the card chosen to be the one PTT transmits on, in DMR: the data service sends on that channel only. No
-// toast for a send; Home's card shows the GPS mark
+// (UTC) and the card chosen on a DMR channel with a talkgroup or station. The data service sends on the channel PTT is
+// on: when the card chosen is the other one, PTT is taken there for the send and given back once it is over, as
+// Texte's "A et B" does (never while the user transmits). No toast for a send; Home's card shows the GPS mark
 #include <stdio.h>
 #include <string.h>
 #include "ab_cmd.h"
 #include "ab_cot.h"
 #include "ab_field.h"
+#include "ab_msg.h"
 #include "ab_pos.h"
 #include "codeplug/codeplug.h"
 #include "ui_nav.h"
@@ -40,18 +45,32 @@ static struct {
 	uint32_t hz, dst;		// the channel it was handed over on: its frequency, mode and target
 	uint8_t mode;
 	char card;
-} pos;
+	uint8_t back;			// the pane PTT goes back to once the send is over (UI_DUAL_NONE: PTT not taken)
+	bool tune;			// PTT taken to the card chosen, its channel not on the radio yet
+	uint32_t tune_ms, tune_hz;	// since when, and that channel's frequency
+} pos = { .back = 0xFFu };
 
 void ab_pos_reset(void)
 {
 	memset(&pos, 0, sizeof pos);
+	pos.back = 0xFFu;
 }
+
+static bool have_fix(uint32_t now_ms);
+static const char *cant_send(void);
 
 void ab_pos_see_tx(bool tx, bool tx_auto)
 {
 	bool user = tx && !tx_auto;
-	if (pos.was_tx && !user)
+	if (pos.was_tx && !user) {
 		pos.ptt_due = true;
+		// rhythm Au PTT, a fix but nowhere to send it: the transmission's end says so (the simulator's pttUp)
+		if (ab_pos_on() && ab_pos_rate() == AB_RATE_PTT && have_fix(ui_st.now_ms) && cant_send()[0] != '\0') {
+			static char t[48];
+			snprintf(t, sizeof t, "Pas envoyée · %s", cant_send());
+			ui_toast(t);
+		}
+	}
 	pos.was_tx = user;
 }
 
@@ -108,34 +127,45 @@ static char ptt_card(void)
 	return 'A';
 }
 
+static void card_chan(char card, ab_cmdc_card_t *k);
+
+// Why it can't go on the card chosen, for the header and the toast ("" when it can), as the simulator's CMDWHY
+static const char *cant_send(void)
+{
+#if CONFIG_AB_POSITION
+	ab_cmdc_card_t k;
+	card_chan(ab_pos_card(), &k);
+	return !k.dmr ? "Pas de données en FM" : !k.has_to ? "Pas de groupe DMR" : "";
+#else
+	return "Pas sur cette radio";
+#endif
+}
+
 bool ab_pos_can_send(void)
 {
 #if CONFIG_AB_POSITION
-	const radio_view_t *v = ui_view();
-	return ab_pos_on() && ab_pos_card() == ptt_card() && v->ch.mode == RADIO_MODE_DMR && v->dmr.target_id != 0;
+	return ab_pos_on() && cant_send()[0] == '\0';
 #else
 	return false;
 #endif
 }
 
-// Why it can't go, for the header and the toast ("" when it can)
-static const char *cant_send(void)
+bool ab_pos_borrowing(void)
 {
-#if CONFIG_AB_POSITION
-	static char t[32];
-	const radio_view_t *v = ui_view();
-	if (ab_pos_card() != ptt_card())
-		snprintf(t, sizeof t, "PTT n'est pas sur %c", ab_pos_card());
-	else if (v->ch.mode != RADIO_MODE_DMR)
-		snprintf(t, sizeof t, "Pas de données en FM");
-	else if (v->dmr.target_id == 0)
-		snprintf(t, sizeof t, "Pas de groupe DMR");
-	else
-		t[0] = 0;
-	return t;
-#else
-	return "Pas sur cette radio";
-#endif
+	return pos.back != 0xFFu;
+}
+
+// The card's DMR line after its first word, as the simulator's line 3: " sur GOLF" (a group, its name in capitals),
+// " avec Hulky" (private, the name as it is)
+static void to_line(ab_cmdc_card_t *k, const char *name, bool priv)
+{
+	char t[AB_TEXT_MAX + 8];
+	k->priv = priv;
+	snprintf(t, sizeof t, " %s %s", priv ? "avec" : "sur", name);
+	size_t n = strlen(t) < sizeof k->to ? strlen(t) : sizeof k->to - 1;
+	for (size_t i = 0; i < n; i++)
+		k->to[i] = !priv && i >= 5u && t[i] >= 'a' && t[i] <= 'z' ? (char)(t[i] - 'a' + 'A') : t[i];
+	k->to[n] = '\0';
 }
 
 // A card's channel: its name, whether it is DMR, its list, frequency and talkgroup
@@ -150,7 +180,8 @@ static void card_chan(char card, ab_cmdc_card_t *k)
 		snprintf(k->list, sizeof k->list, "%s", p->zone);
 		k->hz = p->rx_hz;
 		k->dmr = p->mode == RADIO_MODE_DMR;
-		snprintf(k->to, sizeof k->to, " · %s", p->target);
+		k->has_to = k->dmr && p->target[0] != '\0';
+		to_line(k, p->target, false);
 		return;
 	}
 #endif
@@ -161,10 +192,13 @@ static void card_chan(char card, ab_cmdc_card_t *k)
 	k->hz = v->ch.rx_hz;
 #if CONFIG_DMR
 	k->dmr = v->ch.mode == RADIO_MODE_DMR;
+	k->has_to = k->dmr && v->dmr.target_id != 0;
+	char t[AB_TEXT_MAX];
 	if (v->dmr.target_name[0])
-		snprintf(k->to, sizeof k->to, " · %s", v->dmr.target_name);
+		snprintf(t, sizeof t, "%s", v->dmr.target_name);
 	else
-		snprintf(k->to, sizeof k->to, " · TG %lu", (unsigned long)v->dmr.target_id);
+		snprintf(t, sizeof t, "%s %lu", v->dmr.target_private ? "ID" : "TG", (unsigned long)v->dmr.target_id);
+	to_line(k, t, v->dmr.target_private);
 #endif
 }
 
@@ -182,10 +216,12 @@ static bool have_fix(uint32_t now_ms)
 }
 
 #if CONFIG_AB_POSITION
+#define POS_TUNE_MS	3000u	// the card chosen's channel on the radio after PTT went there, at most
+
 static void send(uint32_t now_ms)
 {
 	const radio_view_t *v = ui_view();
-	if (!ab_pos_can_send())
+	if (!ab_pos_can_send() || ab_pos_card() != ptt_card() || v->ch.mode != RADIO_MODE_DMR || v->dmr.target_id == 0)
 		return;
 	dmr_req_state_t st = dmr_data_udp_state();
 	if (st == DMR_REQ_QUEUED || st == DMR_REQ_SENDING)
@@ -212,6 +248,47 @@ static void send(uint32_t now_ms)
 }
 #endif
 
+#if CONFIG_AB_POSITION
+// PTT back where the user left it, unless they moved it meanwhile; never while transmitting
+static void give_back(bool tx)
+{
+	if (pos.back == 0xFFu || tx)
+		return;
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on && ptt_card() == pos.card)
+		ui_dual_select(pos.back);
+#endif
+	pos.back = 0xFFu;
+	pos.tune = false;
+}
+
+// PTT taken to the card chosen for its send: false when it can't be (no dual watch, a text send has it)
+static bool borrow(uint32_t now_ms)
+{
+#if CONFIG_DUAL_WATCH
+	char c = ab_pos_card();
+	if (!ui_st.dual.on || ab_msg_borrowing())
+		return false;
+	pos.asked_ms = now_ms ? now_ms : 1u;	// a try: a channel never reached is tried again as a failed send is
+	pos.back = ui_st.dual.sel;
+	pos.card = c;
+	pos.tune = true;
+	pos.tune_ms = now_ms;
+	pos.tune_hz = ui_st.dual.pane[c == 'B'].rx_hz;
+	ui_dual_select(c == 'B');
+	if (ptt_card() != c) {		// the watch refused the channel
+		pos.back = 0xFFu;
+		pos.tune = false;
+		return false;
+	}
+	return true;
+#else
+	(void)now_ms;
+	return false;
+#endif
+}
+#endif
+
 void ab_pos_tick(const radio_view_t *v, uint32_t now_ms)
 {
 	bool tx = v->state == RS_TX;
@@ -227,12 +304,28 @@ void ab_pos_tick(const radio_view_t *v, uint32_t now_ms)
 		if (st == DMR_REQ_OK || st == DMR_REQ_FAILED)
 			ab_pos_done(st == DMR_REQ_OK, now_ms);
 	}
-	if (!ab_pos_on() || tx || !have_fix(now_ms))
+	if (pos.tune) {
+		// PTT on the card chosen: once the radio is on its channel, the position goes; given up after TUNE_MS
+		const radio_view_t *u = ui_view();
+		if (ptt_card() == pos.card && u->ch.rx_hz == pos.tune_hz && have_fix(now_ms)) {
+			pos.tune = false;
+			send(now_ms);
+		} else if (ptt_card() != pos.card || now_ms - pos.tune_ms >= POS_TUNE_MS) {
+			pos.tune = false;
+		}
+	}
+	if (!pos.tune && !pos.waiting)
+		give_back(tx);
+	if (!ab_pos_on() || tx || pos.tune || pos.waiting || !have_fix(now_ms))
 		return;
 	position_fix_t f;
 	bool fx = position_fix(&f, now_ms) != POSITION_SRC_NONE;
-	if (ab_pos_due(ab_pos_rate(), now_ms, fx, fx ? f.lat : 0, fx ? f.lon : 0))
+	if (!ab_pos_due(ab_pos_rate(), now_ms, fx, fx ? f.lat : 0, fx ? f.lon : 0) || !ab_pos_can_send())
+		return;
+	if (ab_pos_card() == ptt_card())
 		send(now_ms);
+	else if (pos.back == 0xFFu)
+		(void)borrow(now_ms);
 #else
 	(void)now_ms;
 #endif
@@ -242,12 +335,31 @@ uint8_t ab_pos_home_mark(char card)
 {
 	if (!ab_pos_on() || ab_pos_card() != card)
 		return AB_GPS_NONE;
-	return ab_pos_can_send() && have_fix(ui_st.now_ms) ? AB_GPS_FIX : AB_GPS_NOFIX;
+	return have_fix(ui_st.now_ms) ? AB_GPS_FIX : AB_GPS_NOFIX;	// the fix only (green / grey), as the simulator
 }
 
 // --- Position au commandement ---
 
 static uint8_t sel;
+
+// "il y a 40 s · ±4 m" (the simulator's only line once on with a fix): the last one on air; before the first, the
+// position about to go (now, its error)
+static void when_sent(char *out, size_t n)
+{
+	uint32_t at = pos.sent_ms, err = pos.err_m;
+#if CONFIG_AB_POSITION
+	if (at == 0) {
+		position_fix_t f;
+		at = ui_st.now_ms;
+		if (position_report(&f, &err, at) == POSITION_SRC_NONE)
+			err = 0;
+	}
+#else
+	if (at == 0)
+		at = ui_st.now_ms;
+#endif
+	snprintf(out, n, "il y a %lu s · ±%lu m", (unsigned long)((ui_st.now_ms - at) / 1000u), (unsigned long)err);
+}
 
 static void draw_cmd(void)
 {
@@ -257,15 +369,13 @@ static void draw_cmd(void)
 	m.on = ab_pos_on();
 	m.card = ab_pos_card();
 	m.rate = ab_pos_rate();
-	m.state = !m.on ? AB_CMD_OFF : !ab_pos_can_send() ? AB_CMD_NOSEND : have_fix(ui_st.now_ms) ? AB_CMD_SENT :
-		  AB_CMD_NOFIX;
+	// the simulator's order: off, then no GPS, then why it can't go
+	m.state = !m.on ? AB_CMD_OFF : !have_fix(ui_st.now_ms) ? AB_CMD_NOFIX : !ab_pos_can_send() ? AB_CMD_NOSEND :
+		  AB_CMD_SENT;
 	if (m.state == AB_CMD_NOSEND)
 		snprintf(m.when, sizeof m.when, "%s", cant_send());
-	else if (pos.sent_ms != 0)
-		snprintf(m.when, sizeof m.when, "il y a %lu s · ±%lu m", (unsigned long)((ui_st.now_ms - pos.sent_ms) / 1000u),
-			 (unsigned long)pos.err_m);
-	else
-		snprintf(m.when, sizeof m.when, "Bientôt envoyée");
+	else if (m.state == AB_CMD_SENT)
+		when_sent(m.when, sizeof m.when);
 	ab_cmdc_card_t k;
 	card_chan(m.card, &k);
 	snprintf(m.chan, sizeof m.chan, "%s", k.name[0] ? k.name : "—");
@@ -280,7 +390,7 @@ static void enter_cmd(void)
 
 static void fm_refused(char card)
 {
-	char t[40];
+	static char t[40];
 	snprintf(t, sizeof t, "Pas de données en FM · %c", card);
 	ui_toast(t);
 }
@@ -289,12 +399,15 @@ static void change(int d, bool ok)
 {
 	if (sel == 0) {
 		ab_pos_set_on(!ab_pos_on());
-		char t[48];
-		if (ab_pos_on() && !ab_pos_can_send())
+		static char t[48];
+		if (!ab_pos_on())
+			snprintf(t, sizeof t, "Envoi coupé");
+		else if (!have_fix(ui_st.now_ms))
+			snprintf(t, sizeof t, "Pas de position GPS · se mettre à découvert");
+		else if (!ab_pos_can_send())
 			snprintf(t, sizeof t, "Pas envoyée · %s", cant_send());
 		else
-			snprintf(t, sizeof t, "%s", !ab_pos_on() ? "Envoi coupé" : have_fix(ui_st.now_ms) ?
-				 "Position envoyée · au PC" : "Pas de position GPS · se mettre à découvert");
+			snprintf(t, sizeof t, "Position envoyée · au PC");
 		ui_toast(t);
 	} else if (sel == 1) {
 		if (ok) {
@@ -331,7 +444,7 @@ static bool key_cmd(const input_event_t *ev)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(2);
 		return true;
 	default:
 		return false;
@@ -371,7 +484,7 @@ static bool key_cmdc(const input_event_t *ev)
 		if (press)
 			csel = (uint8_t)(1u - csel);
 		return true;
-	case ACT_ENC_STEP:
+	case ACT_ENC_STEP:	// the knob switches A / B (the simulator maps it to Down / Up)
 		csel = (uint8_t)(1u - csel);
 		return true;
 	case ACT_SELECT: {
@@ -386,14 +499,14 @@ static bool key_cmdc(const input_event_t *ev)
 		}
 		ab_pos_set_card(l);
 		ui_pop();
-		char t[24];
+		static char t[24];
 		snprintf(t, sizeof t, "Position par · %c", l);
 		ui_toast(t);
 		return true;
 	}
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(2);
 		return true;
 	default:
 		return false;
@@ -422,7 +535,7 @@ static void draw_identite(void)
 	else
 		snprintf(m.id, sizeof m.id, "Pas d'ID DMR");
 	char name[CODEPLUG_NAME_LEN + 1];
-	codeplug_radio_name(name);
+	ui_svc_name_get(UI_NAME_RADIO, name);
 	snprintf(m.name, sizeof m.name, "%s", name);
 	m.role = ab_ident_role();
 	m.sel = rsel;
@@ -439,24 +552,29 @@ static bool key_identite(const input_event_t *ev)
 	bool press = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_REPEAT;
 	switch (ev->action) {
 	case ACT_NAV_DOWN:
-	case ACT_NAV_UP:
 		if (press)
-			rsel = (uint8_t)((rsel + (ev->action == ACT_NAV_DOWN ? 4u : AB_ROLES - 4u)) % AB_ROLES);
+			rsel = rsel == AB_IDENT_NAME ? 0 : (uint8_t)((rsel + 4u) % AB_ROLES);
+		return true;
+	case ACT_NAV_UP:		// from the first row (or the name), the name
+		if (press)
+			rsel = rsel == AB_IDENT_NAME || rsel < 4u ? AB_IDENT_NAME : (uint8_t)(rsel - 4u);
 		return true;
 	case ACT_ENC_STEP:
-		rsel = (uint8_t)((rsel + (ev->value > 0 ? 1u : AB_ROLES - 1u)) % AB_ROLES);
+		rsel = rsel == AB_IDENT_NAME ? 0 : (uint8_t)((rsel + (ev->value > 0 ? 1u : AB_ROLES - 1u)) % AB_ROLES);
 		return true;
 	case ACT_SELECT:
-		if (ev->gesture == GESTURE_PRESS) {
+		if (ev->gesture == GESTURE_PRESS && rsel == AB_IDENT_NAME) {
+			ui_push(SCR_AB_IDNOM, 0);
+		} else if (ev->gesture == GESTURE_PRESS) {
 			ab_ident_set_role(rsel);
-			char t[40];
+			static char t[40];
 			snprintf(t, sizeof t, "Rôle · %s", ab_roles[rsel].name);
 			ui_toast(t);
 		}
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(7);
 		return true;
 	default:
 		return false;
@@ -465,4 +583,100 @@ static bool key_identite(const input_event_t *ev)
 
 const ui_scr_def_t ab_identite_screen = {
 	.name = "ab-identite", .flags = SF_FIELD, .key = key_identite, .draw = draw_identite, .enter = enter_identite,
+};
+
+// --- Nom (the radio's name) ---
+
+#define TAP_MS		900u
+#define NAME_MAX	CODEPLUG_RADIO_NAME_LEN		// what the codeplug keeps
+
+static char nm[NAME_MAX + 1];
+static uint8_t tap_key, tap_i;
+static uint32_t tap_ms;
+
+static void draw_idnom(void)
+{
+	ab_idnom_draw(nm);
+}
+
+static void enter_idnom(void)
+{
+	char name[CODEPLUG_NAME_LEN + 1];
+	ui_svc_name_get(UI_NAME_RADIO, name);
+	size_t n = strnlen(name, NAME_MAX);
+	memcpy(nm, name, n);
+	nm[n] = '\0';
+	tap_key = 0;
+}
+
+static void tap(uint8_t d)
+{
+	static const char *const let[10] = { " ", "1", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ" };
+	size_t n = strlen(nm);
+	uint32_t now = ui_st.now_ms;
+	if (n >= NAME_MAX)		// at the limit nothing moves, not even the last letter's cycle (the simulator)
+		return;
+	if (tap_key == d + 1u && now - tap_ms < TAP_MS && n > 0) {
+		tap_i++;
+		nm[--n] = '\0';
+	} else {
+		tap_key = (uint8_t)(d + 1u);
+		tap_i = 0;
+	}
+	tap_ms = now;
+	const char *l = let[d];
+	nm[n] = l[tap_i % strlen(l)];
+	nm[n + 1] = '\0';
+}
+
+static void save_name(void)
+{
+	static char msg[32];
+	if (nm[0] && !ui_svc_name_set(UI_NAME_RADIO, nm)) {
+		ui_toast("Ecriture en cours : réessayer");
+		return;
+	}
+	char name[CODEPLUG_NAME_LEN + 1];
+	if (nm[0])
+		snprintf(name, sizeof name, "%s", nm);
+	else
+		ui_svc_name_get(UI_NAME_RADIO, name);	// an empty name keeps the one there, as the simulator
+	snprintf(msg, sizeof msg, "Nom : %s", name);
+	ui_pop();
+	ui_toast(msg);
+}
+
+static bool key_idnom(const input_event_t *ev)
+{
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
+		if (ev->gesture == GESTURE_PRESS)
+			tap((uint8_t)(ev->action - ACT_DIGIT_0));
+		return true;
+	}
+	switch (ev->action) {
+	case ACT_QUICK:		// *
+		if (ev->gesture == GESTURE_PRESS && nm[0]) {
+			nm[strlen(nm) - 1] = '\0';
+			tap_key = 0;
+		}
+		return true;
+	case ACT_SELECT:
+		if (ev->gesture == GESTURE_PRESS)
+			save_name();
+		return true;
+	case ACT_NAV_UP:
+	case ACT_NAV_DOWN:
+	case ACT_ENC_STEP:
+		return true;
+	case ACT_NAV_RIGHT:
+		if (ev->gesture == GESTURE_PRESS)
+			ui_go_apps(7);
+		return true;
+	default:
+		return false;
+	}
+}
+
+const ui_scr_def_t ab_idnom_screen = {
+	.name = "ab-idnom", .flags = SF_FIELD, .key = key_idnom, .draw = draw_idnom, .enter = enter_idnom,
 };

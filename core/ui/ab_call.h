@@ -14,6 +14,7 @@ typedef struct {
 	char card;			// 'A', 'B' or 'S'
 	char list[AB_TEXT_MAX];
 	char big[AB_TEXT_MAX];		// "GOLF" (transmit: after the arrow), "PAUL" (receive: before it)
+	bool amber;			// transmit to one player alone (.big.am, .to.am): the large line and the "to" line amber
 	bool arrow;			// the arrow: before big on transmit (→ GOLF), after it on receive (PAUL →)
 	char to_em[AB_TEXT_MAX];	// the "to" line: its dim start ("Groupe", "parle à") ...
 	char to[AB_TEXT_MAX];		// ... and the rest (" · 8 radios", " Golf")

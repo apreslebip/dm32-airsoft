@@ -764,8 +764,14 @@ void radio_req_dmr_privacy(uint8_t type, uint16_t key);
 // and zone position pos. Stop stays where the scan is, cancel goes back to where it started. Nuisance leaves the
 // current stop out until the scan ends and moves on. Any channel, zone or VFO change, PTT, or hotspot mode stops it
 // (dual watch: PTT doesn't, and a change starts from the selected channel; radio_req_dual)
-typedef enum { RSCAN_STOP, RSCAN_ZONE, RSCAN_VFO, RSCAN_DUAL, RSCAN_CANCEL, RSCAN_NUISANCE, RSCAN_TOGGLE } radio_scan_cmd_t;
+typedef enum { RSCAN_STOP, RSCAN_ZONE, RSCAN_VFO, RSCAN_DUAL, RSCAN_CANCEL, RSCAN_NUISANCE, RSCAN_TOGGLE, RSCAN_ALL, RSCAN_BAND, RSCAN_TAKE } radio_scan_cmd_t;
 void radio_req_scan(uint8_t cmd);		// radio_scan_cmd_t; TOGGLE: stop if scanning, else zone (or VFO in the VFO)
+// Scans beside the selected channel (scan_src_t, radio-features.md 2.4): ZONE with arg = zone index + 1 sweeps that
+// zone (arg 0: the current one, as radio_req_scan does), ALL every zone, BAND every board band (arg: the step in Hz,
+// 0 the VFO step; in the VFO the VFO's band). The selected channel stays: a stop or cancel puts the radio back on it
+// (the three new commands are not reachable from the debug link, which stops at RSCAN_TOGGLE). RSCAN_TAKE, arg 1 or
+// 0: PTT on a signal the scan holds takes that channel, or (0, the start) goes back and talks on the selected one
+void radio_req_scan_src(uint8_t cmd, uint32_t arg);
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz);
 void radio_req_scan_dual(uint16_t pos);		// the current channel (selected) and zone position pos
 #if CONFIG_SWEEP

@@ -6,6 +6,7 @@
 #include <string.h>
 #include "ab_hooks.h"
 #include "ab_msg.h"
+#include "ab_team.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
 #include "ui_svc.h"
@@ -14,6 +15,8 @@
 static bool ptt_screen(void)
 {
 	uint8_t scr = ui_frame()->scr;
+	if ((scr == SCR_AB_EQUIPE || scr == SCR_AB_FICHE) && !ui_st.locked)
+		return ab_equipe_nopos();	// a player without a position: PTT says so and sends nothing
 	return (scr == SCR_AB_RELIRE || scr == SCR_AB_PARTAGE3) && !ui_st.locked;
 }
 
@@ -63,6 +66,7 @@ static bool key(const input_event_t *ev)
 	case ACT_BACK:
 		if (ev->gesture == GESTURE_PRESS) {
 			ui_pop();
+			ab_texte_select(0);	// the simulator's go('texte'): the first row
 			ab_ptt_sync();
 			ui_toast("Message annulé");
 		}

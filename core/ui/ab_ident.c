@@ -6,15 +6,23 @@
 #include "ab_store.h"
 
 const ab_role_t ab_roles[AB_ROLES] = {
-	{ "OPE", "Opérateur", "Team Member" },
-	{ "CDG", "Chef de groupe", "Team Lead" },
-	{ "PC", "PC", "HQ" },
-	{ "TIR", "Tireur d'élite", "Sniper" },
-	{ "MED", "Médic", "Medic" },
-	{ "REC", "Reco", "Forward Observer" },
-	{ "RTO", "Radio", "RTO" },
-	{ "K9", "Maître-chien", "K9" },
+	{ "OPE", "Opérateur", "Opérateur", "Team Member" },
+	{ "CDG", "Chef de groupe", "Chef", "Team Lead" },
+	{ "PC", "PC", "PC", "HQ" },
+	{ "TIR", "Tireur d'élite", "Tireur", "Sniper" },
+	{ "MED", "Médic", "Médic", "Medic" },
+	{ "REC", "Reco", "Reco", "Forward Observer" },
+	{ "RTO", "Radio", "Radio", "RTO" },
+	{ "K9", "Maître-chien", "Chien", "K9" },
 };
+
+int ab_role_atak(const char *atak)
+{
+	for (int i = 0; i < AB_ROLES; i++)
+		if (strcmp(atak, ab_roles[i].atak) == 0)
+			return i;
+	return -1;
+}
 
 const char *const ab_rate_names[AB_RATES] = { "1 min", "2 min", "5 min", "Au PTT" };
 

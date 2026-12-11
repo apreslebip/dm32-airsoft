@@ -83,8 +83,9 @@ Every message starts with the version (1) and the type. Multi-octet fields are b
 | Channel | 6 to 15 + name | flags, RX Hz (4), then as the flags say: TX offset (4, signed, not 0), DMR (2), RX tone (2), TX tone (2); name |
 
 - A name is a length (0 to 16) and that many printable ASCII octets. The sender writes `?` for anything else.
-- Record flags: bit 0, one channel (the count must be 1); bit 1, a modes part follows the channels (4.2). The other
-  bits are reserved and must be 0. A build without the modes part refuses a record with bit 1 set.
+- Record flags: bit 0, one channel (the count must be 1); bit 1, a modes part follows the channels (4.2); bit 2, a
+  texts record (4.3). The other bits are reserved and must be 0. A build without the modes part refuses a record with
+  bit 1 set. Builds before the texts record refuse one (its channel count is 0).
 - Channel flags: bit 0 DMR, 1 25 kHz, 2 TX offset present, 3 RX tone present, 4 TX tone present, 5 receive only on
   the sender, bits 7-6 power (0 the default, 1 low, 2 mid, 3 high).
 - DMR octets: the color code (bits 3-0), slot 2 (bit 4), direct mode (bit 5), bits 7-6 reserved; then the contact, a
@@ -132,6 +133,25 @@ Never carried: the radio's own ID on a system, a system's or a channel's fallbac
 
 A channel whose tag's parameter block passes 64 octets is left out. Without the modes part a sender leaves every
 channel of a kind out: its record is a stand-in that a receiver would take for a plain channel.
+
+### 4.3 Texts
+
+A record can carry short texts instead of channels: a list of preset messages (a radio's quick messages) shared the
+way a zone is. Flags are bit 2 alone, channel and contact counts are 0, and the name names the list. After the header:
+
+| Part | Octets | Fields |
+|---|---|---|
+| Texts | 1 | count, 1-8 (`ZS_TEXTS_MAX`) |
+| Text | 1 + text | length (1-32, `ZS_TEXT_MAX`) and that many printable ASCII octets. The sender writes `?` for anything else |
+
+- The record must end exactly after the last text; a record with another flag, a channel, a contact, an empty text or
+  a non-printable octet is refused whole.
+- The zone ID is the sender's, the same each time for the same list (an FNV-1a hash of its name, low bit set).
+- It goes and comes in as any record (2, 3, 5.2): one offer at a time, the same rate limit and lifetime. Nothing is
+  imported into the codeplug (`zone_import_zone` refuses it): the receiving UI shows the texts and, when the user takes
+  them, keeps them where it keeps its own presets.
+- Sending: `zsWriteTexts`, then `zone_share_send` (`ui_svc_text_send`). Reading: `zsRecord_t.texts`, `zsTextAt`
+  (`ui_svc_zone_offer_text`).
 
 ## 5. Receiving
 
@@ -237,7 +257,7 @@ receiver drops a record missing a part (3.2). The call returns false when no sen
 
 | Limit | Value |
 |---|---|
-| Record | 1024 octets, 80 channels, 32 contacts |
+| Record | 1024 octets, 80 channels, 32 contacts; or 8 texts of 32 octets |
 | Names | 16 printable ASCII characters |
 | Fragments | sent: up to 4 of 322 octets; taken: up to 8, chunks of 128 to 562 octets |
 | RAM | about 4 KB on one board's build; the record being sent comes from the RTOS heap while it is made ([feature-matrix.md](../feature-matrix.md)) |

@@ -9,12 +9,24 @@
 #include "sim/ui_sim.h"
 #include "ui/ui_app.h"
 #include "ui/ab_msg.h"
+#include "ui/ab_aqui.h"
+#include "ui/ab_cot.h"
+#include "ui/ab_ident.h"
 #include "ui/ab_team.h"
 #include "ui/ab_home_radio.h"
 #include "ui/ui_nav.h"
 #include "config.h"
 
 static int checks, fails;
+
+// The data service's last text message event, as the tests set it (ab_msg.h: the firmware reads dmr_data_api.h)
+static uint32_t sms_serial;
+static uint8_t sms_kind;
+uint8_t ab_sms_result(uint32_t *serial)
+{
+	*serial = sms_serial;
+	return sms_kind;
+}
 
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
@@ -108,6 +120,28 @@ static void test_view(void)
 	CHECK(ab_team_find(1004, &m) && m.heard_ms == 450 && ab_team_get(0, &m) && m.id == 1004);
 }
 
+// The knob: the DM-32's key map in the simulator has none, so its step goes to the UI as the radio's input would
+static void enc(int n)
+{
+	for (int i = 0; i < (n < 0 ? -n : n); i++) {
+		input_event_t ev = { ACT_ENC_STEP, GESTURE_DOWN, (int8_t)(n > 0 ? 1 : -1) };
+		ui_app_key(&ev);
+	}
+}
+
+// More keys on the screens as they are
+static bool more(const char *script)
+{
+	char err[300];
+	if (!sim_run(script, err, sizeof err)) {
+		printf("FAIL '%s': %s\n", script, err);
+		fails++;
+		return false;
+	}
+	checks++;
+	return true;
+}
+
 static bool run(const char *script)
 {
 	char err[300];
@@ -163,12 +197,178 @@ static void test_keys(void)
 		CHECK(strcmp(ab_msg_text, "A") == 0);
 }
 
+// A position 2 min old is old: still there, by distance, said old (the lists dim it)
+static void test_old(void)
+{
+	ab_team_mate_t m;
+	ab_team_clear();
+	radio_dmr_call_t a = call(1001, "Paul", true, 120, 45), c = call(1003, "Ines", true, 80, 270);
+	ab_team_heard(&a, AB_TEAM_CARD_A, 1000);
+	ab_team_heard(&c, AB_TEAM_CARD_A, 100000);
+	ab_team_now(1000u + AB_TEAM_POS_OLD_MS - 1u);
+	CHECK(ab_team_find(1001, &m) && m.has_pos && !m.old);
+	ab_team_now(1000u + AB_TEAM_POS_OLD_MS);
+	CHECK(ab_team_find(1001, &m) && m.has_pos && m.old && m.dist_m == 120);
+	CHECK(ab_team_get(0, &m) && m.id == 1003 && !m.old && ab_team_get(1, &m) && m.id == 1001 && m.old);
+	// a new position lights it again
+	a.gps_dist_m = 60;
+	ab_team_heard(&a, AB_TEAM_CARD_A, 200000);
+	CHECK(ab_team_find(1001, &m) && !m.old && m.dist_m == 60);
+	char t[16];
+	ab_team_age(0, 240000, t, sizeof t);
+	CHECK(strcmp(t, "4 min") == 0);
+	ab_team_age(0, 89000, t, sizeof t);
+	CHECK(strcmp(t, "1 min") == 0);
+	ab_team_age(0, 90000, t, sizeof t);
+	CHECK(strcmp(t, "2 min") == 0);	// rounded, as the simulator's AGE
+}
+
+// Roles come with the other radios' positions to the command post (ab_cot.h), through the data service's hook
+static void test_roles(void)
+{
+	static radio_view_t v;
+	ab_team_mate_t m;
+	char ev[400];
+	ab_team_clear();
+	radio_dmr_call_t a = call(1001, "Paul", true, 120, 45);
+	ab_team_heard(&a, AB_TEAM_CARD_A, 1000);
+	CHECK(ab_team_find(1001, &m) && m.role == -1);
+	ab_cot_t c = { 1001u, "Paul", "Medic", 488566000, -23522000, 4, 311226u, 235500u };
+	size_t n = ab_cot_build(ev, sizeof ev, &c);
+	CHECK(n > 0);
+	ab_team_role_rx(1001, (const uint8_t *)ev, (int)n);
+	CHECK(ab_team_find(1001, &m) && m.role == -1);	// taken in at the UI's next view
+	memset(&v, 0, sizeof v);
+	ab_team_from_view(&v, AB_TEAM_CARD_A, 2000);
+	CHECK(ab_team_find(1001, &m) && m.role == ab_role_find("MED"));
+	// a radio not heard on voice yet keeps its role for when it is
+	c.id = 1002;
+	c.role = "Team Lead";
+	n = ab_cot_build(ev, sizeof ev, &c);
+	ab_team_role_rx(1002, (const uint8_t *)ev, (int)n);
+	ab_team_from_view(&v, AB_TEAM_CARD_A, 3000);
+	CHECK(!ab_team_find(1002, &m) && ab_team_role(1002) == ab_role_find("CDG"));
+	// not an event, an unknown role: nothing
+	ab_team_role_rx(1003, (const uint8_t *)"hello", 5);
+	c.id = 1003;
+	c.role = "Cook";
+	n = ab_cot_build(ev, sizeof ev, &c);
+	ab_team_role_rx(1003, (const uint8_t *)ev, (int)n);
+	ab_team_from_view(&v, AB_TEAM_CARD_A, 4000);
+	CHECK(ab_team_role(1003) == -1);
+	// a role changed
+	c.id = 1001;
+	c.role = "Sniper";
+	n = ab_cot_build(ev, sizeof ev, &c);
+	ab_team_role_rx(1001, (const uint8_t *)ev, (int)n);
+	ab_team_from_view(&v, AB_TEAM_CARD_A, 5000);
+	CHECK(ab_team_role(1001) == ab_role_find("TIR"));
+}
+
+// A qui: the groups, the last caller, the players with a position by distance; PTT talks to the row right away,
+// not to the target in force, and Home follows; OK keeps it
+static void test_aqui(void)
+{
+	ab_team_clear();
+	radio_dmr_call_t a = call(1001, "Paul", true, 120, 45), c = call(1003, "Ines", true, 80, 270),
+			 b = call(1002, "Sam", false, 0, 0);
+	ab_team_heard(&a, AB_TEAM_CARD_A, 0);
+	ab_team_heard(&c, AB_TEAM_CARD_A, 0);
+	ab_team_heard(&b, AB_TEAM_CARD_A, 0);
+	// USA (the channel's own), World, N.Amer, Mass, TAC 310 (its RX list), the last caller, Ines, Paul; Sam (no
+	// position) isn't there
+	run("rx:1234,3100,g rxend left 3 ok expect:screen=ab-aqui expect:focusid=3100 down expect:focusid=91 "
+	    "down down down down expect:focusid=1234 down expect:focusid=1003 down expect:focusid=1001 "
+	    "down expect:focusid=3100");
+	run("left 3 ok down down down down down down expect:focusid=1001 ptt expect:txid=1001 expect:txpriv=1 "
+	    "expect:screen=home");
+	run("left 3 ok down expect:focusid=91 ok expect:screen=home expect:talk=91");
+	// Home's knob steps through the same list
+	ab_team_clear();
+	ab_team_heard(&c, AB_TEAM_CARD_A, 0);
+	if (run("wait:100")) {
+		CHECK(ab_aqui_step(-1) && sim_view()->dmr.target_id == 1003);
+		CHECK(ab_aqui_step(1) && sim_view()->dmr.target_id == 3100);
+	}
+}
+
+// Texte: the knob goes through A's target, then A's RX list's talkgroups and the players with a position; 140
+// characters in DMR; a message to one player shows "Remis" once its delivery comes back
+static void test_texte(void)
+{
+	ab_team_clear();
+	radio_dmr_call_t c = call(1003, "Ines", true, 80, 270), b = call(1002, "Sam", false, 0, 0);
+	ab_team_heard(&c, AB_TEAM_CARD_A, 0);
+	ab_team_heard(&b, AB_TEAM_CARD_A, 0);
+	if (run("right 1 expect:screen=ab-texte"))
+		CHECK(ab_msg_to.card == 'A' && ab_msg_to.id == 3100 && ab_msg_to.group && ab_msg_max() == AB_MSG_LEN);
+	if (run("right 1")) {
+		enc(1);
+		CHECK(ab_msg_to.id == 91 && ab_msg_to.group);
+		enc(4);
+		CHECK(ab_msg_to.id == 1003 && !ab_msg_to.group && strcmp(ab_msg_to.name, "Ines") == 0);
+		enc(1);
+		CHECK(ab_msg_to.id == 3100);	// Sam has no position: not there
+	}
+	// 140 characters typed at most
+	char keys[1200] = "right 1 down down down down ok";
+	for (int i = 0; i < 145; i++)
+		strcat(keys, i % 2 ? " 2" : " 3");
+	if (run(keys))
+		CHECK(strlen(ab_msg_text) == AB_MSG_LEN);
+	// sent to Ines: delivered
+	sms_serial = 10;
+	sms_kind = AB_SMS_NONE;
+	if (run("right 1") && (enc(-1), more("ok pttdown expect:sent=1 expect:txid=1003 pttup wait:200"))) {
+		CHECK(ab_msg_sent_count() > 0 && ab_msg_sent(0)->to_one && !ab_msg_sent(0)->delivered);
+		sms_serial = 11;
+		sms_kind = AB_SMS_DELIVERED;
+		run("wait:200");
+		CHECK(ab_msg_sent(0)->delivered);
+	}
+	// to a talkgroup: nothing to watch
+	sms_serial = 20;
+	sms_kind = AB_SMS_NONE;
+	if (run("right 1 ok pttdown expect:sent=1 pttup")) {
+		sms_serial = 21;
+		sms_kind = AB_SMS_DELIVERED;
+		run("wait:200");
+		CHECK(!ab_msg_sent(0)->to_one && !ab_msg_sent(0)->delivered);
+	}
+	// on FM: refused before anything is written, as the simulator
+	run("dlmode:fm right 1 ok expect:toast=Pas_de_texte_en_FM expect:screen=ab-texte");
+	// B under A (a DMR channel): the knob goes A, B, A et B; A et B sends on A (PTT's), then PTT goes to B for its
+	// send, and comes back
+	sms_serial = 30;
+	sms_kind = AB_SMS_NONE;
+	if (run("ok down ok down ok expect:dual=1 expect:sel=A right 1")) {
+		enc(1);
+		CHECK(ab_msg_to.card == 'B' && ab_msg_to.id != 0);
+		enc(1);
+		CHECK(ab_msg_to.card == 'X' && ab_msg_to.id == 3100 && ab_msg_to.id_b != 0);
+		if (more("ok pttdown expect:sent=1 expect:txid=3100 pttup expect:screen=home wait:200 expect:sel=A")) {
+			sms_serial = 31;
+			sms_kind = AB_SMS_SENT;
+			more("wait:500 expect:sel=B expect:sent=2");
+			sms_serial = 32;
+			more("wait:500 expect:sel=A expect:sent=2");
+			CHECK(ab_msg_sent(0)->card == 0 && strcmp(ab_msg_sent(0)->name, "A et B") == 0 && !ab_msg_sent(0)->to_one);
+		}
+	}
+	ab_msg_sent_clear();
+	sms_kind = AB_SMS_NONE;
+}
+
 int main(void)
 {
 	test_table();
 	test_view();
 	test_screens();
 	test_keys();
+	test_old();
+	test_roles();
+	test_aqui();
+	test_texte();
 	printf("abTeamTest: %d checks, %d failures\n", checks, fails);
 	return fails != 0;
 }

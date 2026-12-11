@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // Ecrire on the radio: a message typed on the digit keys, a letter a press (2 ABC ... 9 WXYZ, 0 a space, 1 a one),
-// 60 characters (16 for a quick message); * erases the last one; OK goes on to Relire, or keeps the quick message
-// being edited (in the store, ab_quick_set). Back returns to Texte
+// 140 characters in DMR, 60 in FM (16 for a quick message); * erases the last one; OK goes on to Relire, or keeps
+// the quick message being edited (in the store, ab_quick_set). Back returns to Texte
 #include <string.h>
 #include "ab_msg.h"
 #include "hal_time.h"
@@ -32,9 +32,11 @@ static void enter(void)
 static void type(uint8_t digit)
 {
 	static const char *const letters[10] = { " ", "1", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ" };
-	size_t n = strlen(ab_msg_text), max = ab_msg_quick_edit >= 0 ? AB_QUICK_LEN : AB_MSG_LEN;
+	size_t n = strlen(ab_msg_text), max = ab_msg_quick_edit >= 0 ? AB_QUICK_LEN : ab_msg_max();
 	uint32_t now = hal_millis();
 	const char *l = letters[digit];
+	if (n >= max)		// at the limit nothing moves, not even the last letter's cycle (the simulator)
+		return;
 	if (digit == tap_key && now - tap_ms < TAP_MS && n > 0) {
 		tap_i = (uint8_t)((tap_i + 1u) % strlen(l));
 		ab_msg_text[n - 1] = l[tap_i];
@@ -85,7 +87,7 @@ static bool key(const input_event_t *ev)
 	}
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(0);
 		return true;
 	default:
 		return false;

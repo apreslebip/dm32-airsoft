@@ -54,7 +54,7 @@ typedef enum {
 	SCR_AB_TILES,			// Après le bip: the card's settings (core/ui/ab_tiles_screen.c)
 	SCR_AB_APPS,			// Après le bip: the apps (core/ui/ab_apps.c)
 	// Après le bip: the other screens of the simulator (dm32/index.html V), one file each: core/ui/ab_<name>_screen.c
-	SCR_AB_LISTES, SCR_AB_NOTES, SCR_AB_PICKER, SCR_AB_BPICK, SCR_AB_SOUSA, SCR_AB_SCANLIST, SCR_AB_NOM, SCR_AB_AQUI, SCR_AB_TEXTE, SCR_AB_RELIRE, SCR_AB_ECRIRE, SCR_AB_MSGS, SCR_AB_DISCRET, SCR_AB_REGLAGES, SCR_AB_SQUELCH, SCR_AB_ENERGIE, SCR_AB_INFO, SCR_AB_AFFICHAGE, SCR_AB_TOUCHES, SCR_AB_LANGUE, SCR_AB_DISCRETC, SCR_AB_EQUIPE, SCR_AB_FICHE, SCR_AB_SCOPE, SCR_AB_COPY, SCR_AB_PARTAGE, SCR_AB_PARTAGE2, SCR_AB_PARTAGE3, SCR_AB_ENVOI, SCR_AB_FM, SCR_AB_NF, SCR_AB_CMD, SCR_AB_CMDC, SCR_AB_IDENTITE,
+	SCR_AB_LISTES, SCR_AB_NOTES, SCR_AB_PICKER, SCR_AB_BPICK, SCR_AB_SOUSA, SCR_AB_SCANLIST, SCR_AB_NOM, SCR_AB_AQUI, SCR_AB_TEXTE, SCR_AB_RELIRE, SCR_AB_ECRIRE, SCR_AB_MSGS, SCR_AB_DISCRET, SCR_AB_REGLAGES, SCR_AB_SQUELCH, SCR_AB_ENERGIE, SCR_AB_INFO, SCR_AB_AFFICHAGE, SCR_AB_TOUCHES, SCR_AB_LANGUE, SCR_AB_DISCRETC, SCR_AB_EQUIPE, SCR_AB_FICHE, SCR_AB_SCOPE, SCR_AB_COPY, SCR_AB_PARTAGE, SCR_AB_PARTAGE2, SCR_AB_PARTAGE3, SCR_AB_ENVOI, SCR_AB_RECU, SCR_AB_NF, SCR_AB_CMD, SCR_AB_CMDC, SCR_AB_IDENTITE, SCR_AB_IDNOM,
 #endif
 	SCR_COUNT
 } ui_scr_t;
@@ -132,7 +132,7 @@ typedef struct {
 
 extern const ui_scr_def_t *const ui_scr[SCR_COUNT];
 extern const ui_scr_def_t ab_tiles_screen, ab_apps_screen;
-extern const ui_scr_def_t ab_listes_screen, ab_notes_screen, ab_picker_screen, ab_bpick_screen, ab_sousa_screen, ab_scanlist_screen, ab_nom_screen, ab_aqui_screen, ab_texte_screen, ab_relire_screen, ab_ecrire_screen, ab_msgs_screen, ab_discret_screen, ab_reglages_screen, ab_squelch_screen, ab_energie_screen, ab_info_screen, ab_affichage_screen, ab_touches_screen, ab_langue_screen, ab_discretc_screen, ab_equipe_screen, ab_fiche_screen, ab_scope_screen, ab_copy_screen, ab_partage_screen, ab_partage2_screen, ab_partage3_screen, ab_envoi_screen, ab_fm_screen, ab_nf_screen, ab_cmd_screen, ab_cmdc_screen, ab_identite_screen;
+extern const ui_scr_def_t ab_listes_screen, ab_notes_screen, ab_picker_screen, ab_bpick_screen, ab_sousa_screen, ab_scanlist_screen, ab_nom_screen, ab_aqui_screen, ab_texte_screen, ab_relire_screen, ab_ecrire_screen, ab_msgs_screen, ab_discret_screen, ab_reglages_screen, ab_squelch_screen, ab_energie_screen, ab_info_screen, ab_affichage_screen, ab_touches_screen, ab_langue_screen, ab_discretc_screen, ab_equipe_screen, ab_fiche_screen, ab_scope_screen, ab_copy_screen, ab_partage_screen, ab_partage2_screen, ab_partage3_screen, ab_envoi_screen, ab_recu_screen, ab_nf_screen, ab_cmd_screen, ab_cmdc_screen, ab_identite_screen, ab_idnom_screen;
 extern ui_state_t ui_st;
 extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
 
@@ -146,6 +146,9 @@ void ui_pop(void);
 void ui_backlight_hold(int16_t percent);
 #endif
 void ui_go_home(void);
+// P2 from one of our screens, as the simulator's go('apps', n): Apps REPLACES the screen (Home under it, never a deeper
+// stack) with the app n focused: 0 Texto, 1 Equipe, 2 Position, 3 Listes, 4 Partager, 5 Copy, 6 Scope, 7 Reglages
+void ui_go_apps(uint8_t focus);
 void ui_toast(const char *text);
 // Save temporary channel changes and tell the user why a save cannot start
 bool ui_try_save_channel(void);
@@ -191,6 +194,7 @@ bool ui_dual_tick(const radio_view_t *v, uint32_t now);	// true: redraw
 const radio_view_t *ui_dual_view(const radio_view_t *v);	// the view with the selected channel's settings
 void ui_dual_back(void);			// Back on Home with nothing to clear: twice stops the watch
 bool ui_dual_vfo_key(void);			// the VFO key: the selected channel to / from the VFO (false: off)
+bool ui_dual_vfo_set(uint32_t hz);		// the selected channel to its VFO on hz, the watch goes on (false: off or refused)
 #endif
 
 // Filtered lists: row i -> raw index; the filter text

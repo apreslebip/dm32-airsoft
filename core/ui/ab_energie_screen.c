@@ -11,8 +11,9 @@
 #include "ui_nav.h"
 #include "ui_screens.h"
 
-// The receiver sleeps 200 ms (RADIO_SAVE_SLEEP_MS), twice or four times that between listens
-static const char *const names[AB_ENERGIE_ROWS] = { "Off", "1 · 200 ms", "2 · 400 ms", "3 · 800 ms" };
+// The simulator's lengths, the radio core's: it sleeps RADIO_SAVE_SLEEP_MS (100 ms) once, twice or three times between
+// listens (rx_save 1, 2, 3)
+static const char *const names[AB_ENERGIE_ROWS] = { "Off", "1 · 100 ms", "2 · 200 ms", "3 · 300 ms" };
 static const char *const descs[AB_ENERGIE_ROWS] = { "Toujours à l'écoute", "Courtes pauses d'écoute", "Bon compromis",
 						    "Début d'appel coupé" };
 static uint8_t sel;
@@ -69,7 +70,7 @@ static bool key(const input_event_t *ev)
 		if (ev->gesture != GESTURE_PRESS)
 			return true;
 		if (sel != 0 && (board.radio == NULL || board.radio->rx_sleep == NULL)) {
-			ui_toast("Pas encore sur la radio");
+			ui_toast("Economie absente de cette radio");
 			return true;
 		}
 		// the radio core keeps it in the settings store (radio_set_settings)
@@ -82,7 +83,7 @@ static bool key(const input_event_t *ev)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(7);
 		return true;
 	default:
 		return false;

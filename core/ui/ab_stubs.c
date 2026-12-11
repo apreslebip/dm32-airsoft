@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Every screen of the simulator not yet ported: a weak stand-in each (its title, "Pas encore", Back), replaced by the
+// Every screen of the simulator not yet ported: a weak stand-in each (its title, "absent", Back), replaced by the
 // strong definition in core/ui/ab_<name>_screen.c once the screen is ported
 #include "ab_ds.h"
 #include "ui_nav.h"
@@ -9,7 +9,7 @@ static void stub(const char *title)
 {
 	gfx_clear(AB_BG);
 	ab_title(title);
-	ab_text(&ab_font_r14, AB_PX(6), ab_baseline(&ab_font_r14, AB_PX(40), 2150), "Pas encore sur la radio", AB_SUB, 0);
+	ab_text(&ab_font_r14, AB_PX(6), ab_baseline(&ab_font_r14, AB_PX(40), 2150), "Ecran absent de cette version", AB_SUB, 0);
 	ab_bar_item_t it[1] = { { "⌂", "Retour", 0, true } };
 	ab_bar(it, 1);
 }
@@ -72,8 +72,8 @@ static void d_partage3(void) { stub("PARTAGE3"); }
 __attribute__((weak)) const ui_scr_def_t ab_partage3_screen = { .name = "ab-partage3", .flags = SF_FIELD, .draw = d_partage3 };
 static void d_envoi(void) { stub("ENVOI"); }
 __attribute__((weak)) const ui_scr_def_t ab_envoi_screen = { .name = "ab-envoi", .flags = SF_FIELD, .draw = d_envoi };
-static void d_fm(void) { stub("FM"); }
-__attribute__((weak)) const ui_scr_def_t ab_fm_screen = { .name = "ab-fm", .flags = SF_FIELD, .draw = d_fm };
+static void d_recu(void) { stub("RECU"); }
+__attribute__((weak)) const ui_scr_def_t ab_recu_screen = { .name = "ab-recu", .flags = SF_FIELD, .draw = d_recu };
 static void d_nf(void) { stub("NF"); }
 __attribute__((weak)) const ui_scr_def_t ab_nf_screen = { .name = "ab-nf", .flags = SF_FIELD, .draw = d_nf };
 
@@ -83,6 +83,9 @@ __attribute__((weak)) void ab_view_tick(const radio_view_t *v, uint32_t now_ms) 
 __attribute__((weak)) bool ab_ptt_wanted(void) { return false; }
 __attribute__((weak)) bool ab_key_first(const input_event_t *ev) { (void)ev; return false; }
 __attribute__((weak)) void ab_home_reached(void) {}
+// The card a message came in on (ab_home_radio.h), until the Texte app gives it: A
+#include "ab_home_radio.h"
+__attribute__((weak)) char ab_msg_card_of(const ui_msg_t *msg) { (void)msg; return 'A'; }
 
 // The store of ab_store.h, until ab_store.c keeps it
 #include "ab_store.h"
@@ -96,9 +99,5 @@ __attribute__((weak)) bool ab_note_get(uint8_t i, ab_note_t *out) { (void)i; (vo
 __attribute__((weak)) void ab_note_delete(uint8_t i) { (void)i; }
 __attribute__((weak)) const char *ab_quick_get(uint8_t i) { (void)i; return ""; }
 __attribute__((weak)) void ab_quick_set(uint8_t i, const char *text) { (void)i; (void)text; }
-__attribute__((weak)) uint8_t ab_station_count(void) { return 0; }
-__attribute__((weak)) uint32_t ab_station_get(uint8_t i) { (void)i; return 0; }
-__attribute__((weak)) bool ab_station_add(uint32_t hz) { (void)hz; return false; }
-__attribute__((weak)) void ab_station_delete(uint8_t i) { (void)i; }
 __attribute__((weak)) uint8_t ab_pref_get(ab_pref_t p) { (void)p; return 0; }
 __attribute__((weak)) void ab_pref_set(ab_pref_t p, uint8_t v) { (void)p; (void)v; }

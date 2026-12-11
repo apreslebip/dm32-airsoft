@@ -16,6 +16,12 @@
 #include "codeplug/codeplug.h"
 
 typedef enum { SCAN_OFF, SCAN_ZONE, SCAN_VFO, SCAN_DUAL } scan_kind_t;
+// Where a scan sweeps. HERE: the zone the radio is on (a zone scan), or the VFO's band (a VFO scan); a stop stays on
+// the channel it ended on. The others run beside the selected channel, the radio core's "widget" scans: ZONE (a zone
+// by index), ALL (every zone in turn) and BAND (every board band by a step, on a plain FM channel). They never
+// stop on the selected channel itself (its position, its frequency), and when they end the radio is back on it
+// (unless PTT took the channel the scan stopped on)
+typedef enum { SCAN_SRC_HERE, SCAN_SRC_ZONE, SCAN_SRC_ALL, SCAN_SRC_BAND } scan_src_t;
 typedef enum { SCAN_PH_LISTEN, SCAN_PH_PROBE, SCAN_PH_HOLD, SCAN_PH_RESUME, SCAN_PH_PAUSED } scan_phase_t;
 typedef enum { SCAN_RESUME_TIME, SCAN_RESUME_CARRIER, SCAN_RESUME_STOP } scan_resume_t;
 typedef enum { SCAN_ACT_NONE, SCAN_ACT_NEXT, SCAN_ACT_STOP } scan_act_t;

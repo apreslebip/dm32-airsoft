@@ -898,10 +898,11 @@ abRfTest: abRfTest.c $(CORE)/radio/sweep.c $(CORE)/radio/sweep.h $(UIDEPS) $(wil
 TESTS   += abTeamTest
 abTeamTest: abTeamTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
 	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abTeamTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
-# The radio's role and the position to the command post (core/ui/ab_ident.c, ab_cot.c, ab_cmd_screen.c)
+# The radio's role and the position to the command post (core/ui/ab_ident.c, ab_cot.c, ab_cmd_screen.c), sent: the
+# test gives the GPS and the data service
 TESTS   += abPosTest
 abPosTest: abPosTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)
-	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -o $@ abPosTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_AB_UI=1 -DCONFIG_AB_POSITION=1 -o $@ abPosTest.c $(UIAPP) $(wildcard $(CORE)/ui/ab_*.c) -lz
 # The text of the ab screens: UTF-8 and the radio's Latin-1 drawn alike, accents folded where a font lacks them
 TESTS   += abTextTest
 abTextTest: abTextTest.c $(UIDEPS) $(wildcard $(CORE)/ui/ab_*.c $(CORE)/ui/ab_*.h)

@@ -22,8 +22,8 @@ static void bar(const ab_call_t *c)
 static void to_line(const ab_call_t *c, int32_t top)
 {
 	int32_t base = ab_baseline(&ab_font_r14, top, LH14);
-	int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);
-	ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
+	int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, c->amber ? AB_AMBER : AB_SUB, 0);
+	ab_text(&ab_font_r14, x, base, c->to, c->amber ? AB_AMBER : AB_TX, 0);
 }
 
 // .idg .tags { height: 21px }: the role in a box (receive), or the frequency and its small digits, then 12 px on
@@ -103,11 +103,12 @@ void ab_call_draw(const ab_call_t *c)
 	// with an ellipsis where it would pass the right margin
 	int32_t x = IN_X - P(1), right = IN_X + IN_W - P(6);
 	char s[AB_TEXT_MAX + 2];
+	color_t bc = c->amber ? AB_AMBER : AB_TX;
 	ab_clip(x, idg, right - x, P(42));
 	if (c->arrow && !c->rx) {
-		x = ab_text(fbig, x, ab, "→", AB_TX, -P(1));
+		x = ab_text(fbig, x, ab, "→", bc, -P(1));
 		snprintf(s, sizeof s, " %s", c->big);
-		ab_text_fit(fbig, x, bb, s, AB_TX, -P(1), right);
+		ab_text_fit(fbig, x, bb, s, bc, -P(1), right);
 	} else {
 		snprintf(s, sizeof s, c->arrow ? "%s " : "%s", c->big);
 		int32_t arrow = c->arrow ? ab_text_width(fbig, "→", -P(1)) : 0;

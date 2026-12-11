@@ -37,6 +37,7 @@ typedef struct {
 	char big[AB_TEXT_MAX];		// expanded: the large line (destination or channel name)
 	char to_em[AB_TEXT_MAX];	// expanded: the third line, its dim start ("Groupe") ...
 	char to[AB_TEXT_MAX];		// ... and the rest (" · 8 radios"), or all of it in the text color
+	bool amber;			// a private call (.big.am, .to.am): the large line and all of the third in amber
 	char freq[12];			// "438.250", the frequency to the kHz
 	char freq_sub[4];		// "00": its last digits, small and dim
 	char tag2[AB_TEXT_MAX];		// expanded: the tag after the frequency ("POWER MID")
@@ -59,7 +60,8 @@ typedef struct {
 	ab_chan_card_t a;
 	bool has_b;
 	ab_chan_card_t b;
-	bool has_team;
+	bool add_slot;			// nothing under A: B's place a dashed card, "≡ OK pour ajouter B ou S" (.card.addw)
+	bool has_team;			// the team card; no one with a position: "Aucune position" (team_n 0)
 	char team_note[AB_TEXT_MAX];	// header, right: "3 plus proches"
 	uint8_t team_n;
 	ab_mate_t team[AB_TEAM_MAX];

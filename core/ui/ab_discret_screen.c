@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
 // The discreet mode on the radio: the backlight down to its lowest, the key beeps off and the LEDs dark
-// (ui_svc_leds_dark) while this screen is up; the radio goes on listening and PTT still transmits. Back held goes
-// Home without the screen seeing the key (ui_app_key), so Home has to call
-// ab_discret_leave(); Back here leaves too, so the radio is never left dark with no way out. While dark, a key only
-// lights the screen at the set brightness for WAKE_MS (ab_discret_wake, before any other use of the key), so the way
-// out can be read; then it goes dark again (ab_discret_tick)
+// (ui_svc_leds_dark) while this screen is up; the radio goes on listening and PTT still transmits. The way out, as
+// the simulator has it: Back held only (ab_discret_wake, before the radio's own Back held); Back short and the side key
+// set to Discret stay in. Home calls ab_discret_leave() whatever the way. Any other key only lights the screen at the
+// set brightness for WAKE_MS (ab_discret_wake, before any other use of the key), so the way out can be read; then it
+// goes dark again (ab_discret_tick)
 #include <stdio.h>
 #include <string.h>
 #include "ab_msg.h"
 #include "ab_hooks.h"
 #include "ab_home.h"
+#include "ab_home_radio.h"
+#include "ab_keys.h"
 #include "ab_pos.h"
 #include "config.h"
 #include "ui.h"
@@ -52,7 +54,7 @@ static void draw(void)
 	}
 #endif
 	if (ui_st.scanning) {
-		snprintf(m.watch.pre, sizeof m.watch.pre, "Scan en cours : %.*s", (int)(sizeof m.watch.pre - 17), v->zone_name);
+		snprintf(m.watch.pre, sizeof m.watch.pre, "Scan en cours : %.*s", (int)(sizeof m.watch.pre - 17), ab_scan_name(v));
 	} else {
 		m.watch.card = c;
 		snprintf(m.watch.post, sizeof m.watch.post, " seul");
@@ -85,18 +87,29 @@ bool ab_discret_wake(const input_event_t *ev)
 {
 	if (!ab_discret_up())
 		return false;
-	// PTT and the radio's live keys stay theirs and don't light the screen; Back held still goes Home
+	// Back held leaves (the simulator: EXIT held, "Discret coupé")
+	if (ev->action == ACT_BACK && ev->gesture == GESTURE_LONG) {
+		ab_discret_leave();
+		ui_go_home();
+		ui_toast("Discret coupé");
+		return true;
+	}
+	// PTT and the radio's live keys stay theirs and don't light the screen
 	if (ev->action == ACT_PTT || ev->action == ACT_MONITOR || ev->action == ACT_TONE_BURST ||
-	    ev->action == ACT_EMERGENCY || ev->gesture == GESTURE_UP ||
-	    (ev->action == ACT_BACK && ev->gesture == GESTURE_LONG))
+	    ev->action == ACT_EMERGENCY || ev->gesture == GESTURE_UP)
 		return false;
 	lit_ms = ui_st.now_ms;
-	if (lit)
-		return false;	// already lit: the key does what it does here
-	lit = true;
-	ui_brightness_override(0);	// the set brightness
-	ui_dirty();
-	return true;		// the wake key does nothing else
+	if (!lit) {
+		lit = true;
+		ui_brightness_override(0);	// the set brightness
+		ui_dirty();
+	}
+	return true;		// a key only lights the screen (Back short and the Discret side key too)
+}
+
+bool ab_discret_on(void)
+{
+	return on;
 }
 
 bool ab_discret_up(void)
@@ -115,12 +128,8 @@ void ab_discret_tick(uint32_t now_ms)
 
 static bool key(const input_event_t *ev)
 {
-	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
-		ab_discret_leave();
-		ui_go_home();
-		ui_toast("Discret coupé");
-	}
-	return true;	// every other key does nothing here
+	(void)ev;
+	return true;	// every key does nothing here: Back held and the Discret side key leave before (simulator)
 }
 
 const ui_scr_def_t ab_discret_screen = {

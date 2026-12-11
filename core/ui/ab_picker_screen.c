@@ -3,9 +3,10 @@
 // A · canal and B's channel on the radio: the channels of a zone (the current one first), Up / Down move, the knob
 // shows the next or previous zone. OK tunes A to the channel (and its zone) and returns Home; for B it starts the dual
 // watch with that channel as B (today's radio core watches two channels of one zone, ui_dual_start says when it
-// can't). Back returns, P2 opens the apps
+// can't; once it runs, Home shows B and no toast, as the simulator). Back returns, P2 opens the apps
 #include <stdio.h>
 #include <string.h>
+#include "ab_hooks.h"
 #include "ab_pickers.h"
 #include "codeplug/codeplug.h"
 #include "ui_nav.h"
@@ -58,11 +59,39 @@ static void enter_a(void)
 	sel = v->zone_pos;
 }
 
+#if CONFIG_DUAL_WATCH
+static bool b_known;		// a B was chosen: the simulator's S.wList / S.wCh, kept
+static uint16_t b_zone, b_pos;
+#endif
+
+void ab_picker_init(void)
+{
+#if CONFIG_DUAL_WATCH
+	b_known = false;
+#endif
+}
+
+// B's channel opens on the last B chosen, in its list; the first time on a channel that is not A's
 static void enter_b(void)
 {
 	const radio_view_t *v = ui_view();
 	zone = v->zone_index;
 	sel = 0;
+#if CONFIG_DUAL_WATCH
+	ui_dual_ref_t r[2];
+	uint8_t on;
+	if (ui_st.dual.on && ui_svc_dual_get(r, &on) && !r[1].vfo) {
+		b_known = true;
+		b_zone = r[1].zone;
+		b_pos = r[1].pos;
+	}
+	if (b_known && b_zone < codeplug_zone_count()) {
+		zone = b_zone;
+		sel = b_pos;
+		load();
+		return;
+	}
+#endif
 	load();
 	if (z.count > 1)
 		sel = (uint16_t)((v->zone_pos + 1u) % z.count);	// not A's channel
@@ -85,10 +114,14 @@ static void pick(bool b)
 	}
 #if CONFIG_DUAL_WATCH
 	ui_dual_ref_t r = { .vfo = false, .zone = zone, .pos = sel };
+	b_known = true;
+	b_zone = zone;
+	b_pos = sel;
 	ui_go_home();
-	(void)ui_dual_start(&r);
+	if (ui_dual_start(&r))
+		ui_st.toast = NULL;	// the simulator says nothing when B is set (its refusals still say why)
 #else
-	ui_toast("Pas encore sur la radio");
+	ui_toast("Double veille absente de cette version");
 #endif
 }
 
@@ -118,7 +151,7 @@ static bool key_list(const input_event_t *ev, bool b)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(0);
 		return true;
 	default:
 		return false;

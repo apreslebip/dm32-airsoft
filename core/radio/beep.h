@@ -35,6 +35,8 @@ typedef enum {
 	BEEP_SWEEP,		// speaker test (debug link only): a 4 s sweep, BEEP_SWEEP_LO_HZ to BEEP_SWEEP_HI_HZ; PCM route only
 	BEEP_SYSTEM_BACK,	// a trunked system found again, the radio back on it from its fallback channel
 	BEEP_CALL_ALERT,	// DMR: a call alert paged this radio (the UI asks for it)
+	BEEP_TICK_HIGH,		// one short high tick (a UI's own sound, at its asking: the start of a transmission)
+	BEEP_TICK_LOW_TWICE,	// two short low ticks (the same, told apart from the high one)
 	BEEP_COUNT
 } beep_t;
 

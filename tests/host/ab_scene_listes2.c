@@ -3,6 +3,7 @@
 // Scenes of the list screens around the card (ab_pickers.h) for tools/apreslebip_check.py (see ab_scene_base.c)
 #include <string.h>
 #include "ab_pickers.h"
+#include "ab_tiles.h"
 
 void set(char *d, const char *s);
 
@@ -95,11 +96,35 @@ void abs_aqui_golf(void)
 {
 	static ab_pk_rows_t m;
 	memset(&m, 0, sizeof m);
-	row(&m, "GRP", "Golf", "actuel", "", "8 radios");
+	row(&m, "GRP", "Golf", "actuel", "", "TG 1");
 	m.r[0].cur = true;
-	row(&m, "GRP", "Chefs", "", "", "2 radios");
-	row(&m, "GRP", "Tous", "", "", "tout le monde");
+	row(&m, "GRP", "Chefs", "", "", "TG 2");
+	row(&m, "GRP", "Tous", "", "", "TG 3");
 	row(&m, "SEUL", "Aigle", "80 m O", "", "Médic");
 	row(&m, "SEUL", "Hulky", "120 m NE", "", "Chef");
-	ab_aqui_draw(&m, "Golf");
+	ab_aqui_draw(&m, "Golf", true);
+}
+
+// SIM tiles_fedit {"v": "tiles", "sel": 6, "fedit": true, "fe": "446"}
+void abs_tiles_fedit(void)
+{
+	static ab_tiles_t m;
+	static const char *const t[9][2] = { { "Canal", "CH 01" }, { "Puiss.", "Moyenne" }, { "A qui", "Golf" },
+					     { "Interv.", "2" }, { "Couleur", "CC 1" }, { "Nom", "GOLF" },
+					     { "Fréq.", "446" }, { "Mode", "DMR" }, { "Son PTT", "Oui" } };
+	memset(&m, 0, sizeof m);
+	m.card = 'A';
+	set(m.head, "TACFOR RDS · DMR");
+	set(m.name, "GOLF");
+	set(m.freq, "438.250");
+	set(m.freq_sub, "00");
+	for (int i = 0; i < 9; i++) {
+		set(m.t[i].label, t[i][0]);
+		set(m.t[i].value, t[i][1]);
+	}
+	m.n = 9;
+	m.sel = 6;
+	m.t[6].edit = m.edit = true;
+	set(m.hint, "6 chiffres, en MHz");
+	ab_tiles_draw(&m);
 }

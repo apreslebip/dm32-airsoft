@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Nouvelle fréq. as the simulator draws it (nf()): 1 the frequency typed, 2 listen or save, 3 the name, 4 the CTCSS,
-// 5 the lists to save it in. Blue for card A, amber for B
+// Nouvelle fréq. as the simulator draws it (nf()): 1 the frequency typed, 2 listen or save, 3 the name, 6 the mode,
+// 4 the CTCSS (FM) or 7 the color code and 8 the timeslot (DMR), 5 the lists to save it in. Blue for card A, amber
+// for B
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,14 +121,21 @@ void ab_nf_draw(const ab_nf_t *m)
 	char t[48], fq[12], main[12], sub[4];
 	gfx_clear(AB_BG);
 	ab_title("NOUVELLE FREQ.");
-	snprintf(t, sizeof t, "Etape %u sur 5", (unsigned)m->step);
+	// the steps in the order they come (ORD)
+	static const uint8_t ord_fm[6] = { 1, 2, 3, 6, 4, 5 }, ord_dmr[7] = { 1, 2, 3, 6, 7, 8, 5 };
+	const uint8_t *ord = m->dmr ? ord_dmr : ord_fm;
+	unsigned no = m->dmr ? 7u : 6u, at = 1;
+	for (unsigned i = 0; i < no; i++)
+		if (ord[i] == m->step)
+			at = i + 1u;
+	snprintf(t, sizeof t, "Etape %u sur %u", at, no);
 	ab_sub(P(24), t, 0, "");
 	fmt(m->d, fq);
 	abf_fq(hz_of(m->d), main, sub);
-	if (m->step >= 2 && m->step < 5) {
+	if (m->step != 1 && m->step != 5) {
 		const char *l[2] = { "Fréq. :", "Nom :" }, *v[2] = { main, m->name[0] ? m->name : fq };
 		const char *s[2] = { sub, NULL };
-		abf_sum(P(46), m->step == 4 ? 2 : 1, l, v, s);
+		abf_sum(P(46), m->step == 2 || m->step == 3 ? 1 : 2, l, v, s);
 	}
 	if (m->step == 1) {
 		center_text(f, P(116.84), LH14, "Fréquence ?", AB_TX);
@@ -142,6 +150,22 @@ void ab_nf_draw(const ab_nf_t *m)
 		bt(P(225), m->sel == 1, k, "Enregistrer", "Dans une liste", "P2");
 		ab_bar_item_t it[1] = { { "⌂", "Retour", 0, true } };
 		ab_bar(it, 1);
+	} else if (m->step == 6 || m->step == 8) {
+		// two choices, P1 or P2 at once: the mode, or the timeslot
+		bool mode = m->step == 6;
+		ab_text(f, P(6), ab_baseline(f, P(142.2), LH14), mode ? "Mode ?" : "Intervalle ?", AB_TX, 0);
+		bt(P(165), m->sel == 0, k, mode ? "FM" : "Intervalle 1", mode ? "Analogique, CTCSS" : "TS1", "P1");
+		bt(P(225), m->sel == 1, k, mode ? "DMR" : "Intervalle 2", mode ? "Numérique" : "TS2", "P2");
+		ab_bar_item_t it[1] = { { "⌂", "Retour", 0, true } };
+		ab_bar(it, 1);
+	} else if (m->step == 7) {
+		center_text(f, P(126.84), LH14, "Code couleur ?", AB_TX);
+		snprintf(t, sizeof t, "%u", (unsigned)m->cc);
+		ab_text(fbig, ab_center(P(220) - ab_text_width(fbig, t, -P(1))), ab_baseline(fbig, P(153.64), P(48)), t,
+			AB_TX, -P(1));
+		center_text(f, P(208.64), ABF_LH_HINT, "0 à 15 · ◎ ou chiffres", AB_SUB);
+		ab_bar_item_t it[2] = { { "◎", "Changer", 0, false }, { "⌂", "Retour", 0, true } };
+		ab_bar(it, 2);
 	} else if (m->step == 3) {
 		ab_keypad(ab_name_card(P(69.797), m->card, "Nom ?", m->name), false);
 		ab_bar_item_t it[1] = { { "*", "Effacer", 0, false } };
@@ -158,7 +182,11 @@ void ab_nf_draw(const ab_nf_t *m)
 		// .one: the frequency, its name and CTCSS on one line
 		int32_t base = ab_baseline(f, P(50), LH14);
 		int32_t x = abf_freq(f, P(5), base, main, sub, AB_SUB);
-		snprintf(t, sizeof t, " · %s · %s", m->name[0] ? m->name : fq, m->ct[0] ? m->ct : "OFF");
+		if (m->dmr)
+			snprintf(t, sizeof t, " · %s · CC %u · INT %u", m->name[0] ? m->name : fq, (unsigned)m->cc,
+				 (unsigned)m->ts);
+		else
+			snprintf(t, sizeof t, " · %s · %s", m->name[0] ? m->name : fq, m->ct[0] ? m->ct : "OFF");
 		ab_text(f, x, base, t, AB_SUB, 0);
 		ab_fill(0, P(70.8), P(220), P(1), AB_LN);
 		ab_text(f, P(5), ab_baseline(f, P(75.8), LH14), "Dans quelles listes ?", AB_TX, 0);

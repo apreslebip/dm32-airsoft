@@ -112,7 +112,7 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x0A00 | Mode settings | record list | 0x0A00-0x0AFF: kind n's radio-wide record ([channel-modes.md](channel-modes.md) 5.5) | none | the kind built |
 | 0x0B00 | Noted frequencies | record list | 0x0B00-0x0BFF: the UI's notes, entry n + 1 of the list (newest first) at 0x0B00 + n; each a record: the frequency in Hz (u32), the CTCSS in tenths of Hz (u16, 0 = none), a name (12 bytes, padded with 0, not terminated at 12) | none (the UI's data) | a UI with its own screens (`CONFIG_AB_UI`) |
 | 0x0C00 | Quick messages | record list | 0x0C00-0x0CFF: the UI's quick text messages, message n at 0x0C00 + n, each a string of at most 16 bytes; absent = the build's own text | none | `CONFIG_AB_UI` |
-| 0x0D00 | Broadcast stations | record list | 0x0D00-0x0DFF: the UI's FM broadcast stations in frequency order, station n at 0x0D00 + n, each a uint, the frequency in Hz | none | `CONFIG_AB_UI` |
+| 0x0D00 | Broadcast stations | record list | 0x0D00-0x0DFF: reserved. An earlier UI kept its FM broadcast stations here (station n at 0x0D00 + n, each a uint, the frequency in Hz); nothing reads or writes them now | none | none |
 | 0x1000 | Targets | record list | 0x1000-0x17FF: call targets the contact record can't hold ([channel-modes.md](channel-modes.md) 5.2) | none | a kind that uses them built |
 | 0x1800 | Target lists | record list | 0x1800-0x18FF: receive lists of targets ([channel-modes.md](channel-modes.md) 5.3) | none | a kind that uses them built |
 | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |

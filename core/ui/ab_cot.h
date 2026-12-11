@@ -4,6 +4,7 @@
 // its uid, its name as the callsign, its role as ATAK's team role, the position with its error. Pure: the caller
 // gives the time (UTC from the GPS) and sends the text (ab_cmd_screen.c, one UDP datagram to AB_COT_PORT)
 #pragma once
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -22,3 +23,6 @@ typedef struct {
 
 // The event into out (NUL-terminated); its length, 0 when it doesn't fit or the time is not a time
 size_t ab_cot_build(char *out, size_t n, const ab_cot_t *c);
+// Another radio's event as ab_cot_build makes it (n bytes, not NUL-terminated): the ATAK role it carries into role
+// (NUL-terminated, cut to fit); false when it is not such an event or has no role
+bool ab_cot_role(const uint8_t *ev, size_t n, char *role, size_t cap);

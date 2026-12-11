@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Touches on the radio: what a press of SK1 or SK2 does (Settings > Keys, core/input/keyassign.h), its long press the
-// same. A press of the key itself picks it (ab_key_first), as P1 does, Up / Down or the knob move, OK assigns. Discret, Noter,
-// Couper widget and Ecrire msg are ours (ab_keys.h), the others the radio's key assignment
+// Touches on the radio: what a press of SK1 or SK2 does, its long press the same (ab_keys.h: kept in our prefs, the
+// key map built from them). A press of the key itself picks it (ab_key_first), as P1 does, Up / Down or the knob move,
+// OK assigns. Discret, Noter, Couper widget and Ecrire msg are ours, the others the radio's functions (KEYFN_*)
 #include <stdio.h>
 #include "ab_keys.h"
 #include "ab_set.h"
@@ -25,14 +25,6 @@ static const int8_t fns[AB_TOUCHES_FNS] = { KEYFN_MONITOR, KEYFN_NONE, KEYFN_SCA
 static const uint8_t ours[AB_TOUCHES_FNS] = { AB_SK_RADIO, AB_SK_RADIO, AB_SK_RADIO, AB_SK_DISCRET, AB_SK_RADIO, AB_SK_RADIO,
 					      AB_SK_NOTER, AB_SK_WIDGET, AB_SK_ECRIRE };
 static ab_touches_t m;
-
-#if CONFIG_KEY_ASSIGN
-// The setting of the key's press (UI_SET_KEY_FIRST + 2 * role, the side keys' roles first)
-static uint8_t key_id(void)
-{
-	return (uint8_t)(UI_SET_KEY_FIRST + 2u * m.key);
-}
-#endif
 
 static uint8_t current(void)
 {
@@ -59,37 +51,22 @@ static void enter(void)
 {
 	m.key = 0;
 	m.cur = current();
-	m.sel = m.cur < AB_TOUCHES_FNS ? m.cur : 0;
+	m.sel = 0;		// the simulator's go('touches', 0): the first row
 }
 
 static void assign(void)
 {
 #if CONFIG_KEY_ASSIGN
 	static char toast[40];
-	uint8_t id = key_id();
-	int8_t fn = fns[m.sel];
-	if (ours[m.sel] != AB_SK_RADIO) {
-		if (!ab_sk_set(m.key, ours[m.sel])) {
-			ui_toast("Pas encore sur la radio");
-			return;
-		}
-		snprintf(toast, sizeof toast, "SK%u : %s", (unsigned)(m.key + 1u), ab_touches_fns[m.sel]);
-		ui_toast(toast);
+	bool ok = ours[m.sel] != AB_SK_RADIO ? ab_sk_set(m.key, ours[m.sel]) : fns[m.sel] >= 0 && ab_sk_radio(m.key, fns[m.sel]);
+	if (!ok) {
+		ui_toast("Pas possible sur cette touche");
 		return;
 	}
-	if (m.key >= board.side_key_count || fn < 0 || !ui_svc_key_offered(id, fn)) {
-		ui_toast("Pas encore sur la radio");
-		return;
-	}
-	if (!ab_sk_radio(m.key, fn)) {
-		ui_toast("Pas de sauvegarde : réessayer");
-		return;
-	}
-	ab_sk_clear(m.key);
 	snprintf(toast, sizeof toast, "SK%u : %s", (unsigned)(m.key + 1u), ab_touches_fns[m.sel]);
 	ui_toast(toast);
 #else
-	ui_toast("Pas encore sur la radio");
+	ui_toast("Touches fixes dans cette version");
 #endif
 }
 
@@ -121,7 +98,7 @@ static bool key(const input_event_t *ev)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(7);
 		return true;
 	default:
 		return false;

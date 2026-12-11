@@ -3,7 +3,8 @@
 // Equipe and Fiche as the simulator draws them (equipe(), fiche()): the team's rows, the role's tag, the name over the
 // cards and the age of the position, the distance and direction on the right; one player's card (where they are
 // heard, their role, their name large), its position block (the distance large with the arrow, the direction, the
-// age), and the note under it
+// age; with a message received from them, the direction moves up to the block's header and the message closes it, in
+// quotes), and the note under it
 #include <stdio.h>
 #include <string.h>
 #include "ab_equipe.h"
@@ -57,7 +58,7 @@ static void mate_row(const ab_mate_row_t *m, int32_t y, bool sel, bool last)
 		ab_fill(0, y + P(45), P(220), P(1), AB_LN);
 	if (m->role[0])
 		tag(P(5), y + P(4.5), y + P(3.5), m->role, sel ? ab_sel_fill(AB_CTX_APPS) : AB_BG);
-	ab_text_fit(fb, P(50), tb(fb, y + P(2)), m->name, m->has_pos ? AB_TX : AB_DIM, 0, P(215));
+	ab_text_fit(fb, P(50), tb(fb, y + P(2)), m->name, m->has_pos && !m->old ? AB_TX : AB_DIM, 0, P(215));
 	int32_t sl = y + P(25), base = tb(f, sl), x = P(50);
 	for (const char *c = m->cards; *c; c++) {
 		abf_chip(x, sl, P(16), f, *c, true, P(2));
@@ -70,7 +71,7 @@ static void mate_row(const ab_mate_row_t *m, int32_t y, bool sel, bool last)
 		snprintf(t, sizeof t, " %s", m->age);
 		ab_text(f, x, base, t, AB_SUB, 0);
 		snprintf(t, sizeof t, "%s %s", m->dist, m->dir);
-		ab_text(f, P(215) - ab_text_width(f, t, 0), base, t, sel ? AB_TX : AB_SUB, 0);
+		ab_text(f, P(215) - ab_text_width(f, t, 0), base, t, m->old ? AB_DIM : sel ? AB_TX : AB_SUB, 0);
 	} else {
 		ab_text(f, P(215) - ab_text_width(f, "—", 0), base, "—", AB_DIM, 0);
 	}
@@ -133,10 +134,25 @@ void ab_fiche_draw(const ab_mate_row_t *m)
 		if (d >= 0)
 			ab_dir_arrow(P(178), P(153.391), P(36), d, AB_GREEN);
 		snprintf(t, sizeof t, "direction %s", m->dir);
-		ab_text(f, P(11), tb(f, P(195.391)), t, AB_SUB, 0);
-		nospace(v, sizeof v, m->age);
+		int32_t y = P(195.391);
+		if (m->msg[0])
+			ab_text(f, P(209) - ab_text_width(f, t, 0), tb(f, P(129.594)), t, AB_SUB, 0);
+		else {
+			ab_text(f, P(11), tb(f, y), t, AB_SUB, 0);
+			y = P(215.188);
+		}
+		// seconds as "12s", minutes as "4 min" (the simulator's AGE)
+		if (strstr(m->age, "min") != NULL)
+			snprintf(v, sizeof v, "%s", m->age);
+		else
+			nospace(v, sizeof v, m->age);
 		snprintf(t, sizeof t, "Dernière maj %s", v);
-		ab_text(f, P(11), tb(f, P(215.188)), t, AB_SUB, 0);
+		ab_text(f, P(11), tb(f, y), t, AB_SUB, 0);
+		if (m->msg[0]) {
+			char q[AB_TEXT_MAX * 2 + 8];
+			snprintf(q, sizeof q, "« %s »", m->msg);
+			ab_text_fit(f, P(11), tb(f, P(215.188)), q, AB_TX, 0, P(209));
+		}
 		// .fnote: 4 under the card, 6 from the sides, 18 px lines
 		abf_wrap(f, P(6), P(247.984), P(208), P(18), NOTE, AB_SUB, true);
 	}

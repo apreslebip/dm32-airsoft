@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Listes on the radio: Notes, Toutes, then the codeplug's zones with their channel counts; Up / Down move (the rows
-// scroll past five), OK puts the zone on the card and returns Home, Back returns, P2 opens the apps
+// Listes on the radio: Notes (the notes kept, ab_store.h), Toutes, then the codeplug's zones with their channel counts;
+// Up / Down move (the rows scroll past five), OK puts the zone on the card the sub-title names (A, or B when B is
+// selected in the dual watch: its first channel) and returns Home saying "Liste <name>"; Toutes returns Home saying
+// "Liste Toutes" as the simulator does (it changes nothing there). Back returns, P2 opens the apps
 #include <stdio.h>
 #include <string.h>
 #include "ab_listes.h"
+#include "ab_store.h"
 #include "codeplug/codeplug.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
@@ -36,7 +39,7 @@ static void draw(void)
 		uint8_t i = m.n++;
 		if (r == 0) {
 			snprintf(m.name[i], sizeof m.name[i], "Notes");
-			snprintf(m.count[i], sizeof m.count[i], "0");
+			snprintf(m.count[i], sizeof m.count[i], "%u", (unsigned)ab_note_count());
 		} else if (r == 1) {
 			snprintf(m.name[i], sizeof m.name[i], "Toutes");
 			snprintf(m.count[i], sizeof m.count[i], "%lu", (unsigned long)total);
@@ -60,6 +63,31 @@ static void enter(void)
 		sel = 0;
 }
 
+// The zone on the card the sub-title names: A's zone, or B's (its first channel) when B is selected
+static void pick(uint16_t zi)
+{
+	static char msg[CODEPLUG_NAME_LEN + 8];
+	static zone_t z;	// static: not on the UI task's stack
+	if (!codeplug_zone(zi, &z))
+		return;
+	snprintf(msg, sizeof msg, "Liste %s", z.name);
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on && ui_st.dual.sel) {
+		// B steps zone by zone to it (ui_dual_zone_step: the watch's own way to move B's zone)
+		uint16_t n = codeplug_zone_count(), cur = ui_view()->zone_index;
+		ui_go_home();
+		for (uint16_t k = (uint16_t)((zi + n - cur % n) % n); k > 0; k--)
+			if (!ui_dual_zone_step(1))
+				return;
+		ui_toast(msg);
+		return;
+	}
+#endif
+	radio_req_zone(zi);
+	ui_go_home();
+	ui_toast(msg);
+}
+
 static bool key(const input_event_t *ev)
 {
 	bool press = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_REPEAT;
@@ -78,16 +106,15 @@ static bool key(const input_event_t *ev)
 			return true;
 		if (sel == 0)
 			ui_push(SCR_AB_NOTES, 0);
-		else if (sel == 1)
-			ui_toast("Pas encore sur la radio");
-		else {
-			radio_req_zone((uint16_t)(sel - 2u));
+		else if (sel == 1) {
 			ui_go_home();
-		}
+			ui_toast("Liste Toutes");
+		} else
+			pick((uint16_t)(sel - 2u));
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(3);
 		return true;
 	default:
 		return false;

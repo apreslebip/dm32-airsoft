@@ -1624,6 +1624,8 @@ void radio_req_power(int8_t dir)
 		set_temp(RADIO_TEMP_POWER);
 	changed();
 }
+static int8_t vol_override = -1;	// radio_req_volume_override: -1 the knob
+void radio_req_volume_override(int8_t step) { vol_override = step < 0 ? -1 : step; }
 void radio_req_squelch(int8_t dir)
 {
 	to_selected();
@@ -1844,9 +1846,9 @@ void ui_svc_boot_text(char line1[17], char line2[17])
 // Zone sharing (ui_svc.h): one offer of 7 channels, one of them outside the radio's bands, one trunked on a system the
 // radio hasn't set up
 static struct {
-	bool pending, channel;
+	bool pending, channel, texts;	// texts: quick messages (zone-share.md 4.3), "zoneoffer:<id>,t"
 	uint32_t src, serial;
-	unsigned sends, imports;
+	unsigned sends, imports, text_sends;
 	bool sent_one;			// the last send: one channel, from this zone and position
 	uint16_t sent_zone, sent_pos;
 } zs_sim;
@@ -1876,6 +1878,11 @@ bool ui_svc_zone_offer(ui_zone_offer_t *out)
 	out->channel = zs_sim.channel;
 	out->serial = zs_sim.serial;
 	out->src = zs_sim.src;
+	if (zs_sim.texts) {
+		out->texts = 3;
+		strcpy(out->name, "Messages rapides");
+		return true;
+	}
 	out->channels = zs_sim.channel ? 1 : (uint8_t)ZS_SIM_CHANNELS;
 	out->in_band = zs_sim.channel ? 1 : (uint8_t)(ZS_SIM_CHANNELS - 1);
 	out->unavailable = zs_sim.channel ? 0 : 1;
@@ -1895,6 +1902,28 @@ bool ui_svc_zone_offer_channel(uint32_t which, uint16_t i, ui_zone_offer_ch_t *o
 	out->dmr = zs_chans[i].dmr;
 	out->in_band = zs_chans[i].in_band;
 	out->unavailable = zs_chans[i].unavailable;
+	return true;
+}
+static const char *const zs_texts[3] = { "AU CONTACT", "REPLI", "MEDIC" };
+uint8_t ui_svc_text_send(const char *name, const char *const *texts, uint8_t n, uint32_t dst, bool group)
+{
+	(void)name; (void)texts; (void)dst; (void)group;
+	zs_sim.sends++;
+	zs_sim.text_sends++;
+	return n;
+}
+bool ui_svc_zone_offer_text(uint32_t which, uint8_t i, char out[33])
+{
+	if (!zs_sim.pending || !zs_sim.texts || which != zs_sim.serial || i >= 3)
+		return false;
+	strcpy(out, zs_texts[i]);
+	return true;
+}
+bool ui_svc_zone_offer_replaces(uint32_t which, char out[17])
+{
+	if (!zs_sim.pending || zs_sim.texts || zs_sim.channel || which != zs_sim.serial)
+		return false;
+	strcpy(out, "Club net");	// sent before by the same radio
 	return true;
 }
 void ui_svc_zone_offer_reject(uint32_t which)
@@ -2115,6 +2144,20 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	}
 }
 bool ui_svc_scan_skip(void) { radio_req_channel_step(1); return true; }
+// A scan beside the selected channel: the view stays on it (the radio core's receiver visits the stops)
+static char sim_scan_src[16];		// expect:scansrc= zone<n>, all, band
+static bool sim_scan_take;		// expect:take=
+bool ui_svc_scan_src(uint8_t src, uint16_t zone)
+{
+	if (src == UI_SCAN_ZONE)
+		snprintf(sim_scan_src, sizeof sim_scan_src, "zone%u", (unsigned)zone);
+	else
+		snprintf(sim_scan_src, sizeof sim_scan_src, "%s", src == UI_SCAN_ALL ? "all" : "band");
+	view.scan = 1;
+	changed();
+	return true;
+}
+bool ui_svc_scan_take(bool take) { sim_scan_take = take; return true; }
 // Dual watch as the radio core does it with a receiver per channel: the view stays on the selected channel (the
 // keys act on it); `tune:a` / `tune:b` move it to a channel, as the alternating receiver does when a call holds it
 // Each channel keeps its changes for now while the receiver is on the other (as radio_sm.c's dual_keep)
@@ -2683,6 +2726,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
 	emergency_on = false;
 	sim_foreign = sim_held = false;
+	sim_scan_src[0] = '\0';
+	sim_scan_take = false;
 	disp.width = g->w;
 	disp.height = g->h;
 	disp.bpp = g->bpp;
@@ -3027,6 +3072,8 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "aprs_to") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_aprs_to);
 	else if (strcmp(key, "aprs_flags") == 0) snprintf(got, sizeof got, "%u", sim_rec.last_aprs_flags);
 	else if (strcmp(key, "scanning") == 0) snprintf(got, sizeof got, "%u", view.scan != 0 && view.scan != 3);
+	else if (strcmp(key, "scansrc") == 0) snprintf(got, sizeof got, "%s", sim_scan_src[0] ? sim_scan_src : "none");
+	else if (strcmp(key, "take") == 0) snprintf(got, sizeof got, "%u", sim_scan_take);
 #if CONFIG_DUAL_WATCH
 	else if (strcmp(key, "dual") == 0) snprintf(got, sizeof got, "%u", ui_st.dual.on && view.scan == 3);
 	else if (strcmp(key, "azone") == 0) snprintf(got, sizeof got, "%u", sim_dual[0].zone);
@@ -3115,6 +3162,7 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "pttblock") == 0) snprintf(got, sizeof got, "%u", ptt_blocked);
 	else if (strcmp(key, "poweroff") == 0) snprintf(got, sizeof got, "%u", ui_app_power_off_due());
 	else if (strcmp(key, "wake") == 0) snprintf(got, sizeof got, "%u", ui_app_take_wake());	// the backlight asked for
+	else if (strcmp(key, "voloverride") == 0) snprintf(got, sizeof got, "%d", vol_override);
 	else if (strcmp(key, "brightness_override") == 0) snprintf(got, sizeof got, "%u", sim_brightness_override);
 	else if (strncmp(key, "set", 3) == 0 && key[3] >= '0' && key[3] <= '9')	// set<N>: ui_setting_t N's value
 		snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get((uint8_t)atoi(key + 3)));
@@ -3126,6 +3174,8 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "usbnet") == 0) snprintf(got, sizeof got, "%u", usb_net);
 	else if (strcmp(key, "aprs_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.sent);
 	else if (strcmp(key, "zs_sends") == 0) snprintf(got, sizeof got, "%u", zs_sim.sends);
+	else if (strcmp(key, "zs_texts") == 0) snprintf(got, sizeof got, "%u", zs_sim.text_sends);
+	else if (strcmp(key, "zs_imports") == 0) snprintf(got, sizeof got, "%u", zs_sim.imports);
 	else if (strcmp(key, "zs_one") == 0) snprintf(got, sizeof got, "%u", zs_sim.sent_one);
 	else if (strcmp(key, "zs_zone") == 0) snprintf(got, sizeof got, "%u", zs_sim.sent_zone);
 	else if (strcmp(key, "zs_pos") == 0) snprintf(got, sizeof got, "%u", zs_sim.sent_pos);
@@ -3683,11 +3733,12 @@ static bool run_token(char *t, char *err, size_t len)
 		memset(&ev, 0, sizeof ev);
 		zs_sim.pending = true;
 		zs_sim.channel = strstr(arg, ",c") != NULL;
+		zs_sim.texts = strstr(arg, ",t") != NULL;
 		zs_sim.src = (uint32_t)atoi(arg);
 		zs_sim.serial++;
 		ev.kind = UI_EV_ZONE_OFFER;
 		ev.id = zs_sim.src;
-		ev.index = zs_sim.channel;
+		ev.index = zs_sim.texts ? 2u : zs_sim.channel;
 		strcpy(ev.name, contact_name(ev.id, false));
 		strcpy(ev.text, zs_sim.channel ? "Channel Club rpt" : "Zone Club net, 6 channels");
 		ui_notify(&ev);

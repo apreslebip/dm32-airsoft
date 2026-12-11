@@ -20,8 +20,8 @@ void scene_home(ab_home_t *m)
 	set(m->a.list, "TACFOR RDS");
 	set(m->a.state, "PTT");
 	set(m->a.big, "GOLF");
-	set(m->a.to_em, "Groupe");
-	set(m->a.to, " · 8 radios");
+	set(m->a.to_em, "Public");
+	set(m->a.to, " sur GOLF");
 	set(m->a.freq, "438.250");
 	set(m->a.freq_sub, "00");
 	set(m->a.tag2, "POWER MID");
@@ -55,8 +55,8 @@ static void scene_tx(ab_call_t *c)
 	set(c->list, "TACFOR RDS");
 	set(c->big, "GOLF");
 	c->arrow = true;
-	set(c->to_em, "Groupe");
-	set(c->to, " · 8 radios");
+	set(c->to_em, "Public");
+	set(c->to, " sur GOLF");
 	set(c->tag1, "438.250");
 	set(c->tag1_sub, "00");
 	set(c->tag2, "POWER MID");

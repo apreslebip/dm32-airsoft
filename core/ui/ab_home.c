@@ -100,6 +100,13 @@ static void smeter(int32_t top, uint8_t lit)
 		ab_box(IN_X + P(10) * i, top, P(7), P(7), 2, 0, AB_LN, i < lit ? AB_GREEN : AB_LN, true);
 }
 
+// .sweep: 4 px, radius 2, --ln; its segment 22 % wide, violet, sliding (left: 0..78 %)
+static void sweep(int32_t top, uint8_t pos)
+{
+	ab_box(IN_X, top, IN_W, P(4), 2, 0, AB_LN, AB_LN, true);
+	ab_box(IN_X + IN_W * pos / 100, top, IN_W * 22 / 100, P(4), 2, 0, AB_VIOLET, AB_VIOLET, true);
+}
+
 // A frequency with its last digits small and dim (.fd { font-size: .62em; margin-left: 1px; color: --sub })
 static int32_t freq(int32_t x, int32_t base, const char *main, const char *sub, color_t c)
 {
@@ -205,12 +212,12 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 		// .big { margin-left: -1px; letter-spacing: -1px }
 		// .big { margin: 0 6px 0 -1px; letter-spacing: -1px; text-overflow: ellipsis }
 		ab_clip(IN_X - P(1), top[1], IN_W + P(1) - P(6), P(42));
-		ab_text_fit(&ab_font_b40, IN_X - P(1), ab_baseline(&ab_font_b40, top[1], P(42)), c->big, AB_TX, -P(1),
-			    IN_X + IN_W - P(6));
+		ab_text_fit(&ab_font_b40, IN_X - P(1), ab_baseline(&ab_font_b40, top[1], P(42)), c->big,
+			    c->amber ? AB_AMBER : AB_TX, -P(1), IN_X + IN_W - P(6));
 		gfx_clip_off();
 		int32_t base = ab_baseline(&ab_font_r14, top[2], LH14);
-		int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, AB_SUB, 0);
-		ab_text(&ab_font_r14, x, base, c->to, AB_TX, 0);
+		int32_t x = ab_text(&ab_font_r14, IN_X, base, c->to_em, c->amber ? AB_AMBER : AB_SUB, 0);
+		ab_text(&ab_font_r14, x, base, c->to, c->amber ? AB_AMBER : AB_TX, 0);
 		line_t tl = line_box(&ab_font_r14, P(19), c->freq_sub[0] ? &ab_font_r14 : NULL, P(19));
 		base = ab_baseline_at(top[3], tl.base);
 		if (c->msg[0]) {
@@ -219,7 +226,10 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 			x = freq(IN_X, base, c->freq, c->freq_sub, AB_TX);
 			ab_text(&ab_font_r14, x + P(12), base, c->tag2, AB_TX, 0);	// .tags { gap: 12px }
 		}
-		smeter(top[4], c->smeter);
+		if (c->sweep)
+			sweep(top[4], c->sweep_pos);
+		else
+			smeter(top[4], c->smeter);
 	} else {
 		line_t ll = line_box(&ab_font_r14, LH14, c->freq_sub[0] ? &ab_font_r14 : NULL, LH14);
 		int32_t base = ab_baseline_at(top[1], ll.base);
@@ -227,13 +237,10 @@ static void chan_draw(const ab_chan_card_t *c, int32_t y, int32_t h)
 			msg_line(c, base);
 		else
 			freq(IN_X, base, c->line, c->freq_sub, AB_TX);
-		if (c->sweep) {
-			// .sweep: 4 px, radius 2, --ln; its segment 22 % wide, violet, sliding (left: 0..78 %)
-			ab_box(IN_X, top[2], IN_W, P(4), 2, 0, AB_LN, AB_LN, true);
-			ab_box(IN_X + IN_W * c->sweep_pos / 100, top[2], IN_W * 22 / 100, P(4), 2, 0, AB_VIOLET, AB_VIOLET, true);
-		} else {
+		if (c->sweep)
+			sweep(top[2], c->sweep_pos);
+		else
 			smeter(top[2], c->smeter);
-		}
 	}
 }
 
@@ -244,6 +251,10 @@ static void team_stack(const ab_home_t *m, ab_stack_t *s)
 	s->h[s->n++] = LH14 + AB_LT_RISE;
 	for (int i = 0; i < m->team_n && s->n < 6; i++) {
 		s->mt[s->n] = i == 0 ? P(2) : 0;
+		s->h[s->n++] = LH14;
+	}
+	if (m->team_n == 0) {
+		s->mt[s->n] = P(2);				// .ln2 { margin-top: 2px } "Aucune position"
 		s->h[s->n++] = LH14;
 	}
 }
@@ -262,6 +273,60 @@ static void team_draw(const ab_home_t *m, int32_t y, int32_t h)
 		ab_text(f, IN_X, base, m->team[i].name, AB_TX, 0);
 		ab_text(f, IN_X + IN_W - ab_text_width(f, m->team[i].where, 0), base, m->team[i].where, AB_TX, 0);
 	}
+	if (m->team_n == 0)
+		ab_text(f, IN_X, ab_baseline(f, top[1], LH14), "Aucune position", AB_SUB, 0);
+}
+
+#define ADD_H		P(62.594)	// .card.addw { height: 62.6px; flex: none }
+
+// A dashed line of 3 px dashes, as Chrome spreads them over [a, b] (whole pixels, a dash at each end)
+static void dashes(int a, int b, int at, bool vertical, color_t c)
+{
+	int len = b - a + 1, n = (len + 2) / 5;
+	if (n < 2)
+		n = 2;
+	for (int i = 0; i < n; i++) {
+		int p = a + (len - 3) * i / (n - 1);
+		if (vertical)
+			gfx_fill(at, p, 1, 3, c);
+		else
+			gfx_fill(p, at, 3, 1, c);
+	}
+}
+
+// .lt in the add card's second line: 16 x 16, radius 2, filled, its letter in --bfg; returns its right edge
+static int32_t add_chip(int32_t x, int32_t top, char ch, color_t col)
+{
+	const ab_font_t *f = &ab_font_r14;
+	ab_box(x, top, P(16), P(16), 2, 1, col, col, true);
+	char t[2] = { ch, 0 };
+	ab_text(f, x + P(1) + ab_center(P(14) - (int32_t)(f->adv / 32)), ab_baseline(f, top + P(1), P(16)), t, AB_BFG, 0);
+	return x + P(16);
+}
+
+// .card.addw: nothing under A. A dashed frame (--sub at 70 %), no fill; two lines of 20 px centered in it: "≡ OK"
+// (the ≡ a pixel higher, 2 px before OK, both in the text color) " pour ajouter", then "B ou S", the letters filled
+static void add_draw(int32_t y)
+{
+	const ab_font_t *f = &ab_font_r14;
+	color_t dc = ab_mix(AB_SUB, AB_BG, 70);
+	int x0 = 4, x1 = 215, y0 = (int)((y + 64) >> 7), y1 = (int)((y + ADD_H + 64) >> 7) - 1;
+	dashes(x0 + 2, x1 - 2, y0, false, dc);
+	dashes(x0 + 2, x1 - 2, y1, false, dc);
+	dashes(y0 + 1, y1 - 2, x0, true, dc);
+	dashes(y0 + 1, y1 - 2, x1, true, dc);
+	int32_t t1 = y + ab_center(ADD_H - P(2) - P(40)) + P(1), t2 = t1 + P(20);
+	int32_t wm = ab_text_width(f, "≡", 0), wok = ab_text_width(f, "OK", 0), wr = ab_text_width(f, " pour ajouter", 0);
+	int32_t x = ab_center(P(220) - (wm + P(2) + wok + wr)), base = ab_baseline(f, t1, P(20));
+	ab_text(f, x, base - P(1), "≡", AB_TX, 0);
+	x = ab_text(f, x + wm + P(2), base, "OK", AB_TX, 0);
+	ab_text(f, x, base, " pour ajouter", AB_SUB, 0);
+	int32_t wou = ab_text_width(f, " ou ", 0);
+	x = ab_center(P(220) - (P(16) + P(4) + wou + P(16) + P(4)));
+	base = ab_baseline(f, t2, P(20));
+	x = add_chip(x, t2 + P(1), 'B', AB_AMBER) + P(4);
+	x = ab_text(f, x, base, " ou ", AB_SUB, 0);
+	add_chip(x, t2 + P(1), 'S', AB_VIOLET);
 }
 
 // The bar's words in capitals without accents (FOOT_CAPS): "Réglages" is "REGLAGES"; other signs as they are
@@ -299,11 +364,25 @@ static void bar_caps(const char *s, char *out, size_t n)
 	out[o] = '\0';
 }
 
+// The OK key is written "≡ OK" everywhere (i.mn: the ≡ a pixel higher, 2 px before OK)
+static bool key_ok(const char *key)
+{
+	return strcmp(key, "OK") == 0;
+}
+
+static int32_t bar_key_w(const char *key)
+{
+	const ab_font_t *f = &ab_font_r14;
+	if (key_ok(key))
+		return ab_text_width(f, "≡", 0) + P(2) + ab_text_width(f, "OK", 0);
+	return ab_text_width(f, key, 0);
+}
+
 // An item's width: "key words [letter]" (.bb b { margin-right: 3px }; .bb .lt { margin: 0 5px 0 -4px }) or, for a
 // right-hand key, "words key" (.bb .rk b { margin-left: 3px }). The keys scaled (.bb b.ic) keep their width
 static int32_t bar_item_w(const ab_bar_item_t *it, const char *label)
 {
-	int32_t w = ab_text_width(&ab_font_r14, it->key, 0) + P(3) + ab_text_width(&ab_font_r14, label, 0);
+	int32_t w = bar_key_w(it->key) + P(3) + ab_text_width(&ab_font_r14, label, 0);
 	if (it->card)
 		w += ab_text_width(&ab_font_r14, " ", 0) - P(4) + P(16) + P(5);
 	return w;
@@ -322,6 +401,12 @@ static void bar_key(int32_t x, int32_t top, const char *key, color_t c)
 		fs = &ab_font_r17;
 		k = 12;
 		t -= P(2);
+	}
+	if (key_ok(key)) {
+		int32_t base = ab_baseline(f, top, LH14);
+		ab_text(f, x, base - P(1), "≡", c, 0);
+		ab_text(f, x + ab_text_width(f, "≡", 0) + P(2), base, "OK", c, 0);
+		return;
 	}
 	if (fs == NULL) {
 		ab_text(f, x, ab_baseline(f, top, LH14), key, c, 0);
@@ -368,7 +453,7 @@ void ab_bar(const ab_bar_item_t *items, int n)
 			int32_t k = ab_text(f, x, base, lab[i], AB_SUB, 0);
 			bar_key(k + P(3), top, it->key, kc);
 		} else {
-			int32_t k = x + ab_text_width(f, it->key, 0) + P(3);
+			int32_t k = x + bar_key_w(it->key) + P(3);
 			bar_key(x, top, it->key, kc);
 			if (cut)
 				ab_text_fit(f, k, base, lab[i], AB_SUB, 0, P(215));
@@ -392,7 +477,7 @@ static void bar_draw(const ab_home_t *m)
 		{ m->bar_left_key, m->bar_left, m->bar_left_card, false },
 		{ m->bar_right_key, m->bar_right, 0, true },
 	};
-	ab_bar(it, 2);
+	ab_bar(it, m->bar_right_key[0] ? 2 : 1);	// one item: the key lock's
 }
 
 void ab_home_draw(const ab_home_t *m)
@@ -407,13 +492,16 @@ void ab_home_draw(const ab_home_t *m)
 		chan_stack(&m->b, &sb);
 		hb = stack_h(&sb);
 		n++;
+	} else if (m->add_slot) {
+		hb = ADD_H;		// flex: none, it doesn't grow
 	}
 	if (m->has_team) {
 		team_stack(m, &se);
 		he = stack_h(&se);
 		n++;
 	}
-	int32_t free = (SCR_H - BAR_H) - (ha + hb + he + P(4) * n), grow = free > 0 ? free / n : 0;
+	int32_t free = (SCR_H - BAR_H) - (ha + hb + he + P(4) * (n + (m->add_slot && !m->has_b))),
+		grow = free > 0 ? free / n : 0;
 	// Chrome hands out the free space one item at a time, each taking its share of what is left (A 13, then B and the
 	// team 13.5 of 40): the first share whole, the rest of it to the others
 	int32_t grow_rest = free > 0 && n > 1 ? (free - grow) / (n - 1) : grow;
@@ -426,6 +514,9 @@ void ab_home_draw(const ab_home_t *m)
 	if (m->has_b) {
 		chan_draw(&m->b, y, hb + grow_rest);
 		y += hb + grow_rest + P(4);
+	} else if (m->add_slot) {
+		add_draw(y);
+		y += ADD_H + P(4);
 	}
 	if (m->has_team)
 		team_draw(m, y, he + grow_rest);

@@ -41,7 +41,8 @@ def scenes():
 
 
 def ref_page(src, out):
-	"""The simulator's screen alone at its top left, 1 CSS px a pixel, its clock frozen, its state from #ref=<JSON>"""
+	"""The simulator's screen alone at its top left, 1 CSS px a pixel, its clock frozen, its state from #ref=<JSON>
+	(its "_js", if any, run after: the simulator's data changed, e.g. a channel's name, as S can't hold it)"""
 	s = open(src, encoding="utf-8").read()
 
 	def rep(a, b):
@@ -63,7 +64,7 @@ html,body{margin:0!important;padding:0!important;background:#000!important;overf
 	rep("\n\ndraw();DSN(document);\n}", """
 
 draw();DSN(document);
-{const m=location.hash.match(/^#ref=(.*)$/);if(m){const st=JSON.parse(decodeURIComponent(m[1]),(k,v)=>typeof v==='string'&&/^T-\\d+$/.test(v)?1e12-+v.slice(2):v);Object.assign(S,st);applyTheme();draw();}}
+{const m=location.hash.match(/^#ref=(.*)$/);if(m){const st=JSON.parse(decodeURIComponent(m[1]),(k,v)=>typeof v==='string'&&/^T-\\d+$/.test(v)?1e12-+v.slice(2):v);const js=st._js;delete st._js;Object.assign(S,st);if(js)eval(js);applyTheme();draw();}}
 }""")
 	open(out, "w", encoding="utf-8").write(s)
 

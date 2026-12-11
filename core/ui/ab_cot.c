@@ -77,3 +77,38 @@ size_t ab_cot_build(char *out, size_t n, const ab_cot_t *c)
 			 (unsigned long)c->id, t, t, st, la, lo, (unsigned long)c->err_m, cs, c->role);
 	return k > 0 && (size_t)k < n ? (size_t)k : 0;
 }
+
+// The first place of the text t (NUL-terminated) in the n bytes at s, NULL none
+static const uint8_t *find(const uint8_t *s, size_t n, const char *t)
+{
+	size_t k = strlen(t);
+	for (size_t i = 0; k <= n && i <= n - k; i++)
+		if (memcmp(s + i, t, k) == 0)
+			return s + i;
+	return NULL;
+}
+
+bool ab_cot_role(const uint8_t *ev, size_t n, char *role, size_t cap)
+{
+	if (cap == 0 || find(ev, n, "<event ") != ev || find(ev, n, "uid=\"FieldDM-") == NULL)
+		return false;
+	const char *key = "<__group ";
+	const uint8_t *g = find(ev, n, key);
+	if (g == NULL)
+		return false;
+	size_t rest = n - (size_t)(g - ev);
+	const uint8_t *r = find(g, rest, " role=\"");
+	if (r == NULL)
+		return false;
+	r += 7;
+	size_t k = 0;
+	while (r + k < ev + n && r[k] != '"' && r[k] != '/' && r[k] != '>')
+		k++;
+	if (r + k >= ev + n || r[k] != '"' || k == 0)
+		return false;
+	if (k >= cap)
+		k = cap - 1;
+	memcpy(role, r, k);
+	role[k] = '\0';
+	return true;
+}

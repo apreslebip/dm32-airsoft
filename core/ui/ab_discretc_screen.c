@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Après le bip
 // Mode discret on the radio: Normal or Discret. The radio has no discreet mode yet (screen, beeps and LED off), so it
 // stays Normal: Discret says so, Normal returns
+#include "ab_hooks.h"
 #include "ab_set.h"
 #include "ui_nav.h"
 
@@ -14,8 +15,8 @@ static void draw(void)
 
 static void enter(void)
 {
-	m.sel = 0;
-	m.disc = false;
+	m.disc = ab_discret_on();
+	m.sel = m.disc ? 1 : 0;		// open on Discret when it is on
 }
 
 static bool key(const input_event_t *ev)
@@ -42,7 +43,7 @@ static bool key(const input_event_t *ev)
 		return true;
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS)
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(7);
 		return true;
 	default:
 		return false;

@@ -10,9 +10,9 @@ _Static_assert(ZS_SEND_CHUNK <= 562, "the builds since the first take chunks up 
 _Static_assert(ZS_SEND_FRAGMENTS_MAX <= 4, "the first builds take at most 4 fragments");
 
 #if CONFIG_ZONE_SHARE_MODES
-#define ZS_FLAGS_TAKEN	(ZS_FLAG_CHANNEL | ZS_FLAG_MODES)
+#define ZS_FLAGS_TAKEN	(ZS_FLAG_CHANNEL | ZS_FLAG_MODES | ZS_FLAG_TEXTS)
 #else
-#define ZS_FLAGS_TAKEN	ZS_FLAG_CHANNEL	// a record with a modes part is refused whole
+#define ZS_FLAGS_TAKEN	(ZS_FLAG_CHANNEL | ZS_FLAG_TEXTS)	// a record with a modes part is refused whole
 #endif
 
 #define REC_HEADER		10		// version, length (2), zone ID (4), flags, channels, contacts; the name follows
@@ -269,6 +269,45 @@ int zsWriterEnd(zsWriter_t *w)
 	w->out[8] = w->channels;
 	w->out[9] = w->contacts;
 	return w->at;
+}
+
+int zsWriteTexts(uint8_t *out, int size, uint32_t zoneId, const char *name, const char *const *texts, uint8_t n)
+{
+	zsWriter_t w;
+
+	zsWriterBegin(&w, out, size, zoneId, ZS_FLAG_TEXTS, name);
+	if ((texts == NULL) || (n == 0) || (n > ZS_TEXTS_MAX))
+	{
+		return 0;
+	}
+	put8(&w, n);
+	for (uint8_t i = 0; i < n; i++)
+	{
+		int len = 0;
+
+		while ((texts[i] != NULL) && (len < ZS_TEXT_MAX) && (texts[i][len] != '\0'))
+		{
+			len++;
+		}
+		if (len == 0)
+		{
+			return 0;
+		}
+		put8(&w, (uint8_t)len);
+		for (int k = 0; k < len; k++)
+		{
+			uint8_t c = (uint8_t)texts[i][k];
+
+			put8(&w, ((c >= 0x20) && (c <= 0x7E)) ? c : '?');
+		}
+	}
+	if (w.failed)
+	{
+		return 0;
+	}
+	w.out[1] = (uint8_t)(w.at >> 8);
+	w.out[2] = (uint8_t)w.at;
+	return w.at;
 }
 
 static int nameSize(const char *name)
@@ -554,6 +593,43 @@ bool zsParse(const uint8_t *data, int length, zsRecord_t *rec)
 	rec->channels = get8(&r);
 	rec->contacts = get8(&r);
 	getName(&r, rec->name);
+	if (!r.bad && (rec->flags & ZS_FLAG_TEXTS))
+	{
+		// Texts (4.3): nothing but the flag, no channels or contacts, then the count and the texts
+		if ((rec->zoneId == 0) || (rec->flags != ZS_FLAG_TEXTS) || (rec->channels != 0) || (rec->contacts != 0))
+		{
+			return false;
+		}
+		rec->texts = get8(&r);
+		if ((rec->texts == 0) || (rec->texts > ZS_TEXTS_MAX))
+		{
+			return false;
+		}
+		for (int i = 0; i < rec->texts; i++)
+		{
+			rec->textAt[i] = (uint16_t)r.at;
+			uint8_t n = get8(&r);
+
+			r.bad = r.bad || (n == 0) || (n > ZS_TEXT_MAX);
+			for (int k = 0; !r.bad && (k < n); k++)
+			{
+				uint8_t c = get8(&r);
+
+				r.bad = r.bad || (c < 0x20) || (c > 0x7E);
+			}
+			if (r.bad)
+			{
+				return false;
+			}
+		}
+		if (r.at != length)
+		{
+			return false;
+		}
+		rec->data = data;
+		rec->length = length;
+		return true;
+	}
 	if (r.bad || (rec->zoneId == 0) || (rec->channels == 0) || (rec->channels > ZS_CHANNELS_MAX) ||
 			(rec->contacts > ZS_CONTACTS_MAX) || (rec->flags & ~ZS_FLAGS_TAKEN) ||
 			((rec->flags & ZS_FLAG_CHANNEL) && (rec->channels != 1)))
@@ -619,6 +695,19 @@ bool zsChannelAt(const zsRecord_t *rec, int index, zsChannel_t *ch)
 
 	readChannel(&r, rec->contacts, ch);
 	return !r.bad;
+}
+
+bool zsTextAt(const zsRecord_t *rec, int index, char out[ZS_TEXT_MAX + 1])
+{
+	if ((rec->data == NULL) || (index < 0) || (index >= rec->texts))
+	{
+		return false;
+	}
+	const uint8_t *p = rec->data + rec->textAt[index];
+
+	memcpy(out, p + 1, p[0]);
+	out[p[0]] = '\0';
+	return true;
 }
 
 #if CONFIG_ZONE_SHARE_MODES

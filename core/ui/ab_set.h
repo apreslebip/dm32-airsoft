@@ -9,7 +9,7 @@
 #define AB_ENERGIE_ROWS		4	// Off, 1, 2, 3
 #define AB_TOUCHES_FNS		9	// the functions a side key can take (KF in the simulator)
 #define AB_TOUCHES_SHOWN	4	// the rows shown at once
-#define AB_REGLAGES_SHOWN	4
+#define AB_REGLAGES_SHOWN	6
 #define AB_AFF_BL		8	// backlight steps: 1 s .. 1 min, Toujours
 #define AB_AFF_LUM		5	// brightness steps
 #define AB_INFO_MAX		160

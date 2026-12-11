@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// The apps (P2 on Home): drawn by ab_apps.c; Up / Down move, OK or 1-8 open, Back or P2 return Home. Radio FM
-// is no longer one of them (Position took its place)
+// The apps (P2 on Home): drawn by ab_apps.c; Up / Down move, OK or 1-8 open, Back or P2 return Home
 #include <string.h>
 #include "ab_ds.h"
+#include "ab_hooks.h"
 #include "ui_nav.h"
 #include "ui_screens.h"
 
@@ -19,6 +19,11 @@ static void enter(void)
 	sel = 0;
 }
 
+void ab_apps_focus(uint8_t i)
+{
+	sel = i < 8 ? i : 0;
+}
+
 static void open(uint8_t i)
 {
 	switch (i) {
@@ -30,7 +35,7 @@ static void open(uint8_t i)
 	case 5: ui_push(SCR_AB_COPY, 0); break;
 	case 6: ui_push(SCR_AB_SCOPE, 0); break;
 	case 7: ui_push(SCR_AB_REGLAGES, 0); break;
-	default: ui_toast("Pas encore sur la radio"); break;
+	default: break;
 	}
 }
 

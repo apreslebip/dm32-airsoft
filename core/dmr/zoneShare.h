@@ -58,6 +58,10 @@
 #define ZS_FLAG_CHANNEL			0x01	// one channel, not a zone: the receiver adds it to a zone it chooses
 #define ZS_FLAG_MODES			0x02	// a modes part follows the channels (4.2). A build without one refuses the record
 
+#define ZS_FLAG_TEXTS			0x04	// short texts, no channels (4.3): the receiver keeps them where it keeps its own
+#define ZS_TEXTS_MAX			8		// texts in one record
+#define ZS_TEXT_MAX				32		// one text, octets (printable ASCII, no terminator on air)
+
 // The modes part (CONFIG_ZONE_SHARE_MODES, docs/spec/zone-share.md 4.2): the systems the record's channels of a kind
 // are on, then the channels' tags. Kinds' and system types' bytes are opaque here (docs/spec/channel-modes.md)
 #define ZS_SYSTEMS_MAX			8		// systems in one record
@@ -160,7 +164,9 @@ typedef struct
 	uint8_t  flags;
 	uint8_t  channels;
 	uint8_t  contacts;
+	uint8_t  texts;						// ZS_FLAG_TEXTS: the texts (channels and contacts are 0)
 	char     name[ZS_NAME_MAX + 1];
+	uint16_t textAt[ZS_TEXTS_MAX];
 	uint16_t contactAt[ZS_CONTACTS_MAX];
 	uint16_t channelAt[ZS_CHANNELS_MAX];
 #if CONFIG_ZONE_SHARE_MODES
@@ -202,6 +208,10 @@ bool zsWriterTag(zsWriter_t *w, const zsTag_t *t);
 // The record's length, 0 when it didn't fit or anything was wrong
 int zsWriterEnd(zsWriter_t *w);
 
+// A texts record (ZS_FLAG_TEXTS): n texts (1 to ZS_TEXTS_MAX, each 1 to ZS_TEXT_MAX octets; anything not printable
+// ASCII becomes '?'), named name. Returns the record's length, 0 when something is wrong or it doesn't fit
+int zsWriteTexts(uint8_t *out, int size, uint32_t zoneId, const char *name, const char *const *texts, uint8_t n);
+
 // The octets each part takes in a record, as the writer puts it: for choosing what fits before writing
 int zsHeaderSize(const char *zoneName);
 int zsContactSize(const zsContact_t *c);
@@ -221,6 +231,8 @@ bool zsToneValid(uint8_t type, uint16_t value);
 bool zsParse(const uint8_t *data, int length, zsRecord_t *rec);
 bool zsContactAt(const zsRecord_t *rec, int index, zsContact_t *c);
 bool zsChannelAt(const zsRecord_t *rec, int index, zsChannel_t *ch);
+// Text index of a texts record
+bool zsTextAt(const zsRecord_t *rec, int index, char out[ZS_TEXT_MAX + 1]);
 #if CONFIG_ZONE_SHARE_MODES
 // System index (0-based) of the modes part, tag index, and entry index of a system read by zsSystemAt
 bool zsSystemAt(const zsRecord_t *rec, int index, zsSystem_t *s);

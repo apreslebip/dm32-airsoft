@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Après le bip
-// Pieces shared by the field screens (Equipe, Fiche, Scope, Copy, Partage, Envoi, Radio FM, Nouvelle fréq.) that the
+// Pieces shared by the field screens (Equipe, Fiche, Scope, Copy, Partage, Envoi, Nouvelle fréq.) that the
 // design system's components (ab_ds.h) don't have yet: letter chips inside a line, frequencies with their small
 // digits, the summary lines, the .lr rows, progress bars, centered hints, wrapped text, and the shapes the fonts lack
-// (◀ ▶, the diagonal arrows, ›)
+// (the diagonal arrows, ›)
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -49,8 +49,7 @@ void abf_lines(int32_t top, int32_t lh, const char *const *lines, int n, color_t
 // s wrapped into lines w wide from x, lh apart from top (draw false: only counts them). Returns the lines
 int abf_wrap(const ab_font_t *f, int32_t x, int32_t top, int32_t w, int32_t lh, const char *s, color_t c, bool draw);
 
-// Shapes the fonts lack: a triangle ◀ (left) or ▶ about h high with its box at x, top; an arrow toward one of the
-// eight directions (0 N, 1 NE ... 7 NO) centered on cx, cy, about size px long; the › chevron at x in a line
-void abf_tri(int32_t x, int32_t top, int32_t h, bool left, color_t c);
+// Shapes the fonts lack: an arrow toward one of the eight directions (0 N, 1 NE ... 7 NO) centered on cx, cy, about
+// size px long; the › chevron at x in a line
 void abf_arrow(int32_t cx, int32_t cy, int32_t size, int dir, color_t c);
 int32_t abf_chevron(const ab_font_t *f, int32_t x, int32_t base, color_t c);

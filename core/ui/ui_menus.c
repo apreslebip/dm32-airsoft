@@ -8290,11 +8290,12 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_AB_PARTAGE2] = &ab_partage2_screen,
 	[SCR_AB_PARTAGE3] = &ab_partage3_screen,
 	[SCR_AB_ENVOI] = &ab_envoi_screen,
-	[SCR_AB_FM] = &ab_fm_screen,
+	[SCR_AB_RECU] = &ab_recu_screen,
 	[SCR_AB_NF] = &ab_nf_screen,
 	[SCR_AB_CMD] = &ab_cmd_screen,
 	[SCR_AB_CMDC] = &ab_cmdc_screen,
 	[SCR_AB_IDENTITE] = &ab_identite_screen,
+	[SCR_AB_IDNOM] = &ab_idnom_screen,
 #endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,

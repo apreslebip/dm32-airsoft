@@ -157,22 +157,16 @@ void ab_reglages_draw(const ab_reglages_t *m)
 {
 	static const char *const name[AB_REGLAGES_ROWS] = { "Squelch général", "Mode discret", "Affichage", "Energie",
 							   "Touches", "Identité", "Langue" };
-	static const char *const help[AB_REGLAGES_ROWS] = { "Coupe le souffle, 0 à 9", "Ecran, bips, LED coupés",
-							   "Thème, rétroéclairage", "Economie, batterie",
-							   "Fonction de SK1 et SK2", "Nom et ID de la radio",
-							   "Langue des écrans" };
 	gfx_clear(AB_BG);
-	ab_title("REGLAGES");
-	// four rows at a time, 46 px each, the selected one the last of them once past the first four (WIN(it, 4)); the
-	// hint right under them
+	// no title, no hint: six rows of 46 px from the top, the selected one the last of them once past the first six
+	// (WIN(it, 6))
 	int first = m->sel > AB_REGLAGES_SHOWN - 1 ? m->sel - (AB_REGLAGES_SHOWN - 1) : 0;
 	if (first > AB_REGLAGES_ROWS - AB_REGLAGES_SHOWN)
 		first = AB_REGLAGES_ROWS - AB_REGLAGES_SHOWN;
 	for (int j = 0; j < AB_REGLAGES_SHOWN; j++) {
 		int i = first + j;
-		lr(0, P(24) + j * P(46), P(220), P(46), 0, name[i], m->value[i], i == m->sel, j == AB_REGLAGES_SHOWN - 1);
+		lr(0, j * P(46), P(220), P(46), 0, name[i], m->value[i], i == m->sel, j == AB_REGLAGES_SHOWN - 1);
 	}
-	hint(P(24) + AB_REGLAGES_SHOWN * P(46), P(5), P(210), help[m->sel < AB_REGLAGES_ROWS ? m->sel : 0]);
 	bar_back("Retour");
 }
 
@@ -324,7 +318,7 @@ void ab_touches_draw(const ab_touches_t *m)
 {
 	const ab_font_t *f = &ab_font_r14;
 	static const char *const help[AB_TOUCHES_FNS] = { "Entend tout, souffle compris", "La touche ne fait rien",
-							  "Lance ou arrête le scan", "Ecran, bips, LED coupés",
+							  "Lance ou arrête le scan", "Ecran éteint",
 							  "Basse, moyenne, haute", "Passe l'émission sur A ou B",
 							  "Note la fréquence du scan", "Coupe le son du widget",
 							  "Ouvre l'écriture" };
@@ -401,28 +395,14 @@ void ab_langue_draw(const ab_langue_t *m)
 
 // --- Mode discret ---
 
-static void dot(int32_t x, int32_t y, color_t c, bool filled)
-{
-	ab_box(x, y, P(7), P(7), 3, 1, c, c, filled);
-}
-
-// ♪ (not in the fonts): a note in its place
-static void note(int32_t x, int32_t y, color_t c)
-{
-	ab_fill(x + P(4), y, P(1), P(7), c);
-	ab_fill(x + P(4), y, P(3), P(1), c);
-	ab_box(x + P(1), y + P(6), P(4), P(3), 1, 0, c, c, true);
-}
-
-// .pv: a 101 x 187.5 box (green when selected): the screen as it would look (lit, or black with DISCRET), what the
-// LED and the beeps do, and its name ("actuel" under it for the mode in use)
+// .pv: a 101 x 205 box (green when selected): the screen as it would look (lit, or black with DISCRET), and its name
+// ("actuel" under it for the mode in use)
 static void preview(int32_t x, bool lit, bool sel, bool cur)
 {
 	const ab_font_t *f = &ab_font_r14;
-	ab_box(x, P(32), P(101), P(187.5), 3, 1, sel ? AB_GREEN : AB_LN, AB_BG, false);
+	ab_box(x, P(32), P(101), P(205), 3, 1, sel ? AB_GREEN : AB_LN, AB_BG, false);
 	int32_t lab = cur ? P(33.594) : P(16.797);
-	int32_t ih = P(177.5) - lab - P(4), ib = P(37) + ih;
-	int32_t ind = ib - P(6) - P(31.781);
+	int32_t ih = P(191) - lab;
 	if (lit) {
 		ab_box(x + P(5), P(37), P(91), ih, 2, 1, AB_BLUE, AB_SUR, true);
 		ab_box(x + P(10), P(43), P(81), P(57.188), 2, 1, AB_BLUE, AB_SUR, false);
@@ -434,21 +414,11 @@ static void preview(int32_t x, bool lit, bool sel, bool cur)
 		ab_text(f, x + P(15), ab_baseline(f, P(80.5), LH14), "438.250", AB_TX, 0);
 	} else {
 		ab_box(x + P(5), P(37), P(91), ih, 2, 0, AB_BG, RGB565(0, 0, 0), true);
-		int32_t mh = ind - P(14) - P(43);
+		int32_t mh = ih - P(20);
 		ab_box(x + P(10), P(43), P(81), mh, 2, 1, RGB565(0x1A, 0x1D, 0x21), RGB565(0, 0, 0), false);
 		text_c(f, x + P(50.5), P(43) + ab_center(mh - LH14), "DISCRET", AB_LN);
 	}
-	// .ind: two lines 14.4 px high, 3 px apart, from ind
-	color_t led = lit ? AB_GREEN : AB_DIM, beep = lit ? AB_TX : AB_DIM;
-	int32_t l1 = ind - P(1.2), l2 = ind + P(17.391) - P(1.2);
-	dot(x + P(11), l1 + P(5), led, lit);
-	ab_text(f, x + P(24.4), ab_baseline(f, l1, LH14), "LED", led, 0);
-	if (lit)
-		note(x + P(10), l2 + P(4), beep);
-	else
-		ab_text(f, x + P(10), ab_baseline(f, l2, LH14), "✕", beep, 0);
-	ab_text(f, x + P(24.4), ab_baseline(f, l2, LH14), "bips", beep, 0);
-	int32_t nt = P(214.5) - lab;
+	int32_t nt = P(41) + ih;
 	text_c(f, x + P(50.5), nt, lit ? "Normal" : "Discret", AB_TX);
 	if (cur)
 		text_c(f, x + P(50.5), nt + P(16.797), "actuel", AB_SUB);
@@ -460,6 +430,6 @@ void ab_discretc_draw(const ab_discretc_t *m)
 	ab_title("MODE DISCRET");
 	preview(P(6), true, m->sel == 0, !m->disc);
 	preview(P(113), false, m->sel == 1, m->disc);
-	hint(P(227.5), P(5), P(210), "Ecran, bips et LED coupés. La radio continue d'écouter.");
+	hint(P(245), P(5), P(210), "Ecran éteint. La radio continue d'écouter.");
 	bar_back("Annuler");
 }

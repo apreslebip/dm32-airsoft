@@ -16,7 +16,7 @@ static void mates(ab_mate_row_t m[4])
 		{ "MED", "Aigle", "80 m", "O", "A", "12 s" },
 		{ "CDG", "Hulky", "120 m", "NE", "AB", "20 s" },
 		{ "TIR", "Chris", "310 m", "S", "A", "40 s" },
-		{ "OPE", "Louis", "450 m", "N", "A", "60 s" },
+		{ "OPE", "Louis", "450 m", "N", "A", "4 min" },
 	};
 	memset(m, 0, sizeof(ab_mate_row_t) * 4);
 	for (int i = 0; i < 4; i++) {
@@ -28,6 +28,8 @@ static void mates(ab_mate_row_t m[4])
 		set(m[i].cards, r[i][4]);
 		set(m[i].age, r[i][5]);
 	}
+	m[3].old = true;	// 240 s: older than 2 min
+	set(m[1].msg, "AU DEPART");	// the simulator's message received from Hulky
 }
 
 static void equipe(uint8_t sel)
@@ -72,9 +74,13 @@ static void identite(uint8_t role, uint8_t sel)
 }
 
 // SIM identite {"v": "identite", "sel": 4}
-void abs_identite(void) { identite(4, 4); }
+void abs_identite(void) { identite(0, 4); }
 // SIM identite_sel {"v": "identite", "role": 4, "sel": 1}
 void abs_identite_sel(void) { identite(4, 1); }
+// SIM identite_nom {"v": "identite", "sel": -1}
+void abs_identite_nom(void) { identite(0, AB_IDENT_NAME); }
+// SIM idnom {"v": "nom", "nm": "JEAN-M", "nmFor": "me"}
+void abs_idnom(void) { ab_idnom_draw("JEAN-M"); }
 
 static void cmd(uint8_t sel, uint8_t state)
 {
@@ -106,7 +112,7 @@ void abs_cmdc(void)
 	m.cur = 'A';
 	set(m.c[0].list, "TACFOR RDS");
 	set(m.c[0].name, "GOLF");
-	set(m.c[0].to, " · 8 radios");
+	set(m.c[0].to, " sur GOLF");
 	m.c[0].hz = 438250000u;
 	m.c[0].dmr = true;
 	set(m.c[1].list, "TACFOR RDS");

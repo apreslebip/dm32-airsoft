@@ -23,6 +23,12 @@ static uint8_t mk;
 static bool refused_shown;
 #endif
 
+// The toast's frequency, in kHz, as the simulator's (445.956 + step * 0.0125).toFixed(3) gives it for each step
+static const uint32_t TOAST_KHZ[AB_SCOPE_BARS] = {
+	445956, 445969, 445981, 445994, 446006, 446019, 446031, 446043, 446056, 446069, 446081, 446094,
+	446106, 446119, 446131, 446144, 446156, 446168, 446181, 446194, 446206, 446219, 446231, 446244,
+};
+
 static uint32_t cursor_hz(void)
 {
 	return FIRST_HZ + STEP_HZ * mk;
@@ -106,7 +112,7 @@ static void enter(void)
 	refused_shown = false;
 	sweep_ask();
 #else
-	ui_toast("Pas encore sur la radio");
+	ui_toast("Analyse absente de cette version");
 #endif
 }
 
@@ -126,8 +132,8 @@ static bool key(const input_event_t *ev)
 			radio_req_vfo(true);	// ends the sweep: the receiver goes to A, then A to the cursor
 			radio_req_vfo_set(hz);
 			ui_go_home();
-			snprintf(msg, sizeof msg, "A sur %lu.%03lu", (unsigned long)(hz / 1000000u),
-				 (unsigned long)(hz / 1000u % 1000u));
+			uint32_t khz = TOAST_KHZ[mk % AB_SCOPE_BARS];
+			snprintf(msg, sizeof msg, "A sur %lu.%03lu", (unsigned long)(khz / 1000u), (unsigned long)(khz % 1000u));
 			ui_toast(msg);
 		}
 		return true;
@@ -144,7 +150,7 @@ static bool key(const input_event_t *ev)
 	case ACT_NAV_RIGHT:
 		if (ev->gesture == GESTURE_PRESS) {
 			sweep_stop();
-			ui_push(SCR_AB_APPS, 0);
+			ui_go_apps(6);
 		}
 		return true;
 	case ACT_NAV_UP:

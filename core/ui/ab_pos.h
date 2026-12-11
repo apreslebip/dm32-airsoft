@@ -11,9 +11,12 @@ void ab_pos_tick(const radio_view_t *v, uint32_t now_ms);
 // Home's GPS mark for a card ('A' / 'B'): AB_GPS_NONE (not sent there), _FIX, _NOFIX (no fix, or it can't go: see
 // ab_pos_can_send)
 uint8_t ab_pos_home_mark(char card);
-// The position can go now, a fix aside: sending on, the card chosen the one PTT transmits on, a DMR channel with a
-// talkgroup or station, a build that sends (CONFIG_AB_POSITION)
+// The position can go now, a fix aside: sending on, the card chosen on a DMR channel with a talkgroup or station, a
+// build that sends (CONFIG_AB_POSITION). The card chosen needn't be the one PTT is on: PTT is taken there for the send
+// and given back (ab_pos_borrowing)
 bool ab_pos_can_send(void);
+// PTT is on the position's card for its send, not where the user left it
+bool ab_pos_borrowing(void);
 
 // The decisions of ab_pos_tick, pure (the host tests drive them). A view's TX seen: the end of the user's own
 // transmission (not the radio's, tx_auto: our own datagram among them) makes the rhythm Au PTT due

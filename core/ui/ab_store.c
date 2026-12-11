@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Après le bip
 // What Après le bip's screens keep (ab_store.h), held in RAM. The lists are read once, at the first use, and written
 // after each change through the hooks the radio's side gives (ui_svc_ab_store.c); without them (the host tests) the
-// store lives in RAM only. A record's layout is in docs/spec/codeplug-settings.md 3 (keys 0x0B00, 0x0C00, 0x0D00)
+// store lives in RAM only. A record's layout is in docs/spec/codeplug-settings.md 3 (keys 0x0B00, 0x0C00)
 #include <string.h>
 #include "ab_store.h"
 
@@ -12,9 +12,8 @@ static const char *const quick_default[AB_QUICK_MAX] = { "EN POSITION", "AU DEPA
 
 static struct {
 	bool loaded;
-	uint8_t nn, ns;
+	uint8_t nn;
 	ab_note_t note[AB_NOTES_MAX];
-	uint32_t station[AB_STATIONS_MAX];
 	uint8_t quick_set;			// bit i: message i is the user's, else quick_default[i]
 	char quick[AB_QUICK_MAX][AB_QUICK_LEN + 1];
 	uint8_t pref[AB_PREF_COUNT];
@@ -38,7 +37,7 @@ static uint32_t get_le(const uint8_t *p, int n)
 	return v;
 }
 
-// Loaded records may leave holes (a key missing): close them, and keep the stations in order
+// Loaded records may leave holes (a key missing): close them
 static void settle(void)
 {
 	uint8_t n = 0;
@@ -48,30 +47,6 @@ static void settle(void)
 	for (uint8_t i = n; i < AB_NOTES_MAX; i++)
 		memset(&st.note[i], 0, sizeof st.note[i]);
 	st.nn = n;
-	n = 0;
-	for (uint8_t i = 0; i < AB_STATIONS_MAX; i++)
-		if (st.station[i] != 0)
-			st.station[n++] = st.station[i];
-	for (uint8_t i = n; i < AB_STATIONS_MAX; i++)
-		st.station[i] = 0;
-	st.ns = n;
-	// a few entries: insertion sort, dropping a frequency stored twice
-	for (uint8_t i = 1; i < st.ns; i++) {
-		uint32_t v = st.station[i];
-		uint8_t j = i;
-		while (j > 0 && st.station[j - 1] > v) {
-			st.station[j] = st.station[j - 1];
-			j--;
-		}
-		st.station[j] = v;
-	}
-	n = 0;
-	for (uint8_t i = 0; i < st.ns; i++)
-		if (n == 0 || st.station[n - 1] != st.station[i])
-			st.station[n++] = st.station[i];
-	for (uint8_t i = n; i < st.ns; i++)
-		st.station[i] = 0;
-	st.ns = n;
 }
 
 static void ensure(void)
@@ -190,50 +165,6 @@ void ab_quick_set(uint8_t i, const char *text)
 	changed();
 }
 
-// --- FM stations ---
-
-uint8_t ab_station_count(void)
-{
-	ensure();
-	return st.ns;
-}
-
-uint32_t ab_station_get(uint8_t i)
-{
-	ensure();
-	return i < st.ns ? st.station[i] : 0;
-}
-
-bool ab_station_add(uint32_t hz)
-{
-	ensure();
-	if (hz == 0)
-		return false;
-	uint8_t at = 0;
-	while (at < st.ns && st.station[at] < hz)
-		at++;
-	if (at < st.ns && st.station[at] == hz)
-		return true;	// kept once
-	if (st.ns >= AB_STATIONS_MAX)
-		return false;
-	memmove(&st.station[at + 1], &st.station[at], (size_t)(st.ns - at) * sizeof st.station[0]);
-	st.station[at] = hz;
-	st.ns++;
-	changed();
-	return true;
-}
-
-void ab_station_delete(uint8_t i)
-{
-	ensure();
-	if (i >= st.ns)
-		return;
-	memmove(&st.station[i], &st.station[i + 1], (size_t)(st.ns - i - 1u) * sizeof st.station[0]);
-	st.ns--;
-	st.station[st.ns] = 0;
-	changed();
-}
-
 // --- Prefs ---
 
 uint8_t ab_pref_get(ab_pref_t p)
@@ -255,7 +186,7 @@ void ab_pref_set(ab_pref_t p, uint8_t v)
 
 uint8_t ab_store_size(ab_list_t l)
 {
-	return l == AB_LIST_NOTE ? AB_NOTES_MAX : l == AB_LIST_QUICK ? AB_QUICK_MAX : l == AB_LIST_STATION ? AB_STATIONS_MAX : 0;
+	return l == AB_LIST_NOTE ? AB_NOTES_MAX : l == AB_LIST_QUICK ? AB_QUICK_MAX : 0;
 }
 
 uint8_t ab_store_record(ab_list_t l, uint8_t i, uint8_t *rec)
@@ -279,11 +210,6 @@ uint8_t ab_store_record(ab_list_t l, uint8_t i, uint8_t *rec)
 			memcpy(rec, st.quick[i], n);
 			return (uint8_t)n;
 		}
-	case AB_LIST_STATION:
-		if (i >= st.ns)
-			return 0;
-		put_u32(rec, st.station[i]);
-		return 4;
 	default:
 		return 0;
 	}
@@ -313,11 +239,6 @@ void ab_store_take(ab_list_t l, uint8_t i, const uint8_t *rec, int n)
 		memset(st.quick[i], 0, sizeof st.quick[i]);
 		memcpy(st.quick[i], rec, (size_t)n);
 		st.quick_set |= (uint8_t)(1u << i);
-		break;
-	case AB_LIST_STATION:
-		if (i >= AB_STATIONS_MAX || n < 1 || n > 4)
-			return;
-		st.station[i] = get_le(rec, n);
 		break;
 	default:
 		break;

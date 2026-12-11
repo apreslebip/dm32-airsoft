@@ -24,9 +24,11 @@ void ab_cmd_draw(const ab_cmd_t *m);
 typedef struct {
 	char list[AB_TEXT_MAX];		// the card's list
 	char name[AB_TEXT_MAX];		// its channel
-	char to[AB_TEXT_MAX];		// DMR: after "Groupe" (" · TG 9")
+	char to[AB_TEXT_MAX];		// DMR: after "Public" (" sur GOLF"), or "Privé" (" avec HULKY")
+	bool priv;			// DMR: a private call
 	uint32_t hz;
 	bool dmr;			// FM: no data, the card greyed
+	bool has_to;			// DMR: a talkgroup or station to send to
 } ab_cmdc_card_t;
 
 typedef struct {
@@ -36,9 +38,13 @@ typedef struct {
 } ab_cmdc_t;
 void ab_cmdc_draw(const ab_cmdc_t *m);
 
+#define AB_IDENT_NAME	0xFFu		// ab_identite_t.sel: the name selected, not a role
+
 typedef struct {
 	char id[AB_TEXT_MAX];		// "ID 2080001"
 	char name[AB_TEXT_MAX];		// the radio's name
-	uint8_t role, sel;		// the role kept, the one selected on the grid
+	uint8_t role, sel;		// the role kept, the one selected on the grid (AB_IDENT_NAME: the name)
 } ab_identite_t;
 void ab_identite_draw(const ab_identite_t *m);
+// Nom (Identité's name typed, the simulator's nom for nmFor 'me'): the name in the card framed green, the cursor after it
+void ab_idnom_draw(const char *name);

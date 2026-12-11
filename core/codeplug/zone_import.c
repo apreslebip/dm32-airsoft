@@ -727,7 +727,7 @@ zone_import_status_t zone_import_zone(const uint8_t *record, int length, uint32_
 				      settings_zs_import_t imports[SETTINGS_ZS_IMPORTS], zone_import_result_t *res)
 {
 	begin(res);
-	if (!zsParse(record, length, &rec) || (rec.flags & ZS_FLAG_CHANNEL)) {
+	if (!zsParse(record, length, &rec) || (rec.flags & (ZS_FLAG_CHANNEL | ZS_FLAG_TEXTS))) {
 		return ZI_BAD_RECORD;
 	}
 	uint32_t key = zone_import_key(sender, rec.zoneId);

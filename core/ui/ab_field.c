@@ -202,22 +202,6 @@ int abf_wrap(const ab_font_t *f, int32_t x, int32_t top, int32_t w, int32_t lh, 
 	return lines;
 }
 
-void abf_tri(int32_t x, int32_t top, int32_t h, bool left, color_t c)
-{
-	int x0 = px(x), y0 = px(top), hh = px(h);
-	int w = hh * 7 / 8;
-	for (int r = 0; r < hh; r++) {
-		int d = r < hh / 2 ? r : hh - 1 - r;	// distance from the tip's row edge
-		int len = w * (2 * d + 1) / hh;
-		if (len < 1)
-			len = 1;
-		if (left)
-			gfx_fill(x0 + w - len, y0 + r, len, 1, c);
-		else
-			gfx_fill(x0, y0 + r, len, 1, c);
-	}
-}
-
 // A thick line by stamping squares along it
 static void thick(int x0, int y0, int x1, int y1, int t, color_t c)
 {

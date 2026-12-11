@@ -14,11 +14,14 @@
 typedef struct {
 	const char *tag;	// "MED": the tag in lists and on the grid
 	const char *name;	// "Médic"
+	const char *brief;	// "Médic": the name in a list's second line ("Chef" for Chef de groupe)
 	const char *atak;	// ATAK's role, sent with the position: "Medic"
 } ab_role_t;
 extern const ab_role_t ab_roles[AB_ROLES];
 // The role whose tag is tag, -1 none
 int ab_role_find(const char *tag);
+// The role whose ATAK name is atak (as a position event carries it), -1 none
+int ab_role_atak(const char *atak);
 
 // The position's rhythm: every 1, 2 or 5 minutes and after 15 m moved, or at PTT only
 enum { AB_RATE_1MIN, AB_RATE_2MIN, AB_RATE_5MIN, AB_RATE_PTT, AB_RATES };

@@ -261,6 +261,22 @@ bool ui_svc_scan_skip(void)
 	radio_req_scan(RSCAN_NUISANCE);
 	return true;
 }
+
+bool ui_svc_scan_src(uint8_t src, uint16_t zone)
+{
+	switch (src) {
+	case UI_SCAN_ZONE: radio_req_scan_src(RSCAN_ZONE, zone + 1u); return true;
+	case UI_SCAN_ALL: radio_req_scan_src(RSCAN_ALL, 0); return true;
+	case UI_SCAN_BAND: radio_req_scan_src(RSCAN_BAND, 0); return true;	// the VFO step
+	default: return false;
+	}
+}
+
+bool ui_svc_scan_take(bool take)
+{
+	radio_req_scan_src(RSCAN_TAKE, take ? 1u : 0u);
+	return true;
+}
 #endif
 
 #if CONFIG_DUAL_WATCH
@@ -362,6 +378,7 @@ void ui_svc_beep(uint8_t beep)
 	static const uint8_t map[] = {
 		[UI_BEEP_KEY] = BEEP_KEY, [UI_BEEP_ERROR] = BEEP_ERROR, [UI_BEEP_MESSAGE] = BEEP_MESSAGE,
 		[UI_BEEP_BATTERY_LOW] = BEEP_BATTERY_LOW, [UI_BEEP_CALL_ALERT] = BEEP_CALL_ALERT,
+		[UI_BEEP_TICK_HIGH] = BEEP_TICK_HIGH, [UI_BEEP_TICK_LOW_TWICE] = BEEP_TICK_LOW_TWICE,
 	};
 	radio_req_beep(beep < sizeof map ? map[beep] : BEEP_KEY);
 }
