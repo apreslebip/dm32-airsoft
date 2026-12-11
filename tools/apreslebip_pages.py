@@ -12,12 +12,15 @@ one radio: the DM-32UV with the airsoft build only (default), or the Radtel RT-6
 RadioFoundry board: its entry comes from tools/apreslebip_rt6d.json, and the page backs it up, installs a firmware file
 the user picks and puts its original firmware back (site/static/js/flasher/radtelui.js). The page is labeled as this
 project's, based on RadioFoundry, and links to no page it doesn't ship. The two pages link to each other: the RT-6D page
-is published in rt6d/ of the DM-32 page's gh-pages branch.
+is published in rt6d/ of the DM-32 page's gh-pages branch, and the DM-32 build makes it there itself (build/pages/rt6d/),
+so pushing build/pages as is never drops the RT-6D page.
 """
 import argparse
 import html
 import json
 import os
+import sys
+import subprocess
 import re
 import shutil
 
@@ -233,6 +236,10 @@ def main():
 	shutil.copy(os.path.join(here, "img", "fielddm.svg"), os.path.join(a.out, "static", "img", "fielddm.svg"))
 	open(os.path.join(a.out, ".nojekyll"), "w").close()
 	shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "LICENSE"), os.path.join(a.out, "LICENSE.txt"))
+	if not rt6d:
+		# the RT-6D page lives in rt6d/ of the same site: built here so the whole site goes out in one piece
+		subprocess.run([sys.executable, os.path.abspath(__file__), "--site", a.site, "--radio", "rt6d",
+				"--out", os.path.join(a.out, "rt6d")], check=True)
 	print("pages: %s" % a.out)
 
 
